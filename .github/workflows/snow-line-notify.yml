@@ -1,7 +1,7 @@
 # スノボしおり（/snow）が更新されたら、LINEグループに通知する
 # 必要なシークレット（GitHub の Settings → Secrets and variables → Actions）:
 #   LINE_CHANNEL_TOKEN … LINE公式アカウントのチャネルアクセストークン（長期）
-#   LINE_GROUP_ID      … 通知先LINEグループのID（C から始まる文字列）
+#   通知先のLINEグループIDは下の GROUP に直接書いてある（シークレット LINE_GROUP_ID があればそちらを優先）
 name: スノボしおり更新をLINEに通知
 
 on:
@@ -21,12 +21,12 @@ jobs:
       - name: LINEに送る
         env:
           TOKEN: ${{ secrets.LINE_CHANNEL_TOKEN }}
-          GROUP: ${{ secrets.LINE_GROUP_ID }}
+          GROUP: ${{ secrets.LINE_GROUP_ID || 'C316612b85b29c1eb2fbd9864c75af216' }}
           SUBJECT: ${{ github.event.head_commit.message }}
           MANUAL: ${{ github.event.inputs.message }}
         run: |
           if [ -z "$TOKEN" ] || [ -z "$GROUP" ]; then
-            echo "LINE_CHANNEL_TOKEN か LINE_GROUP_ID が未設定なので送りません"; exit 0
+            echo "LINE_CHANNEL_TOKEN が未設定なので送りません"; exit 0
           fi
           if [ -n "$MANUAL" ]; then
             BODY="$MANUAL"
