@@ -1,4 +1,5 @@
-# スノボしおり（/snow）が更新されたら、LINEグループに通知する
+# スノボしおり（/snow）の更新を、LINEグループに通知する
+# 自動では送らない。コミットメッセージに「[通知]」が入っているときと、手動実行（Run workflow）のときだけ送る
 # 必要なシークレット（GitHub の Settings → Secrets and variables → Actions）:
 #   LINE_CHANNEL_TOKEN … LINE公式アカウントのチャネルアクセストークン（長期）
 #   通知先のLINEグループIDは下の GROUP に直接書いてある（シークレット LINE_GROUP_ID があればそちらを優先）
@@ -16,6 +17,7 @@ on:
 
 jobs:
   notify:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[通知]')
     runs-on: ubuntu-latest
     steps:
       - name: LINEに送る
@@ -32,7 +34,7 @@ jobs:
             BODY="$MANUAL"
           elif [ -n "$SUBJECT" ]; then
             # コミットの1行目から「スノボしおり：」を外して使う
-            BODY="$(printf '%s' "$SUBJECT" | head -n1 | sed 's/^スノボしおり：//; s/^スノボ旅のしおり//')"
+            BODY="$(printf '%s' "$SUBJECT" | head -n1 | sed 's/\[通知\] *//; s/^スノボしおり：//; s/^スノボ旅のしおり//')"
           else
             BODY="通知のテストです"
           fi
