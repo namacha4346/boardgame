@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       message:
-        description: "送るメッセージ（空ならテスト文）"
+        description: "送るメッセージ（そのまま送る。空ならテスト文）"
         required: false
 
 jobs:
@@ -38,7 +38,11 @@ jobs:
           else
             BODY="通知のテストです"
           fi
-          TEXT="$(printf '【スノボしおり】更新しました\n%s\nhttps://namacha4346.github.io/boardgame/snow/' "$BODY")"
+          if [ -n "$MANUAL" ]; then
+            TEXT="$MANUAL"   # 手動実行の文面はそのまま送る
+          else
+            TEXT="$(printf '【スノボしおり】更新しました\n%s\nhttps://namacha4346.github.io/boardgame/snow/' "$BODY")"
+          fi
           jq -n --arg to "$GROUP" --arg text "$TEXT" '{to:$to, messages:[{type:"text", text:$text}]}' > payload.json
           curl -sS -f -X POST https://api.line.me/v2/bot/message/push \
             -H "Content-Type: application/json" \
