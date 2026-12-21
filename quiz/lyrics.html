@@ -137,7 +137,7 @@
       <input type="text" id="codeInput" maxlength="4" placeholder="部屋コード（4文字）" style="text-transform:uppercase">
       <div style="margin-top:10px"><button class="btn" id="joinCode" style="width:100%">参加する</button></div>
     </div>
-    <p class="muted">パネルを1枚開くたびに全員がスマホから答えを送り、少ない枚数で当てた人ほど高得点になるクイズです。</p>
+    <p class="muted">曲の歌詞から選んだ単語をパネルで1枚ずつ開き、そのたびに全員がスマホから曲名を送るクイズです。少ない枚数で当てた人ほど高得点になります。</p>
   </section>
 
   <!-- 参加（名前入力） -->
@@ -210,7 +210,8 @@
     <div class="card">
       <h2>問題リスト</h2>
       <div id="qList"></div>
-      <div class="row" style="margin-top:10px"><button class="btn primary" id="qAdd">問題を追加</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="qAdd">問題を追加</button><button class="btn" id="qSamples">サンプル問題を入れる</button></div>
+      <div class="muted" id="qSampleNote" style="margin-top:6px">サンプルは著作権の切れた唱歌・童謡（1929年より前の曲）です。</div>
     </div>
 
     <div class="card hidden" id="qEdit">
@@ -221,8 +222,10 @@
       <input type="text" id="eAlias" placeholder="例：故郷, furusato">
       <label class="f">発表時に出す文字（歌手名など・なくてもOK）</label>
       <input type="text" id="eArtist" placeholder="例：文部省唱歌">
-      <label class="f">パネルに出す言葉（「/」か改行で区切ると1枚ずつのパネルになります）</label>
-      <textarea id="eLyric" placeholder="例：うさぎ追いし/かの山/小鮒釣りし/かの川"></textarea>
+      <label class="f">パネルに出す単語（「/」か改行で区切ると1語ずつのパネルになります）</label>
+      <textarea id="eLyric" placeholder="例：夢/川/山/小鮒/うさぎ/忘れがたき"></textarea>
+      <div class="muted" style="margin-top:4px">歌詞の中から手がかりになる単語を選んで並べます。文としてつながっていなくて大丈夫です。左から順に開くので、難しい単語を先に、決め手になる単語を後ろに置くのがおすすめです。</div>
+      <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px"><input type="checkbox" id="eShuffle"> 出題するたびにパネルの並びをシャッフルする</label>
       <div class="muted" id="eCount" style="margin:6px 0"></div>
       <div class="tiles" id="ePrev"></div>
       <div class="err" id="eErr"></div>
@@ -519,13 +522,25 @@ $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComp
 // =====================================================================
 // 司会
 // =====================================================================
+// テスト用サンプル：1929年より前に発表され、著作権の切れた唱歌・童謡だけ
+const SAMPLES = [
+  { title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: '夢/川/山/小鮒/うさぎ/忘れがたき' },
+  { title: '紅葉', alias: 'もみじ, こうよう', artist: '文部省唱歌（1911年）', lyric: '夕日/松/蔦/楓/裾模様/山紅葉' },
+  { title: '朧月夜', alias: 'おぼろ月夜, おぼろづきよ', artist: '文部省唱歌（1914年）', lyric: '入り日/山の端/霞/春風/夕月/菜の花畠' },
+  { title: '浜辺の歌', alias: 'はまべのうた, 浜辺のうた, 浜べの歌', artist: '作詞 林古溪・作曲 成田為三（1918年）', lyric: '雲/昔/貝の色/風の音/寄する波/浜辺' },
+  { title: '七つの子', alias: 'ななつのこ, 7つの子', artist: '作詞 野口雨情・作曲 本居長世（1921年）', lyric: '山/なぜ/かわいい/子/七つ/からす' },
+  { title: 'シャボン玉', alias: 'しゃぼんだま, しゃぼん玉', artist: '作詞 野口雨情・作曲 中山晋平（1922年）', lyric: '風/屋根/こわれて/消えた/とんだ/とばそ' }
+];
 let Q = LS.get('qs', null);
-if(!Array.isArray(Q)){
-  // 動作確認用のサンプル（文部省唱歌「ふるさと」1914年・著作権切れ）
-  Q = [{ id: newId(), title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: 'うさぎ追いし/かの山/小鮒釣りし/かの川/夢は今も/めぐりて' }];
-  LS.set('qs', Q);
-}
+if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); }
 const saveQ = () => LS.set('qs', Q);
+// いまの問題のパネル（シャッフルしたときは出題時の並び）
+function curPanels(){
+  if(!curQ) return [];
+  const p = splitPanels(curQ.lyric);
+  const ord = H && H.order ? String(H.order).split(',').map(Number) : null;
+  return ord && ord.length === p.length && ord.every(k => p[k] != null) ? ord.map(k => p[k]) : p;
+}
 let H = null, ans = {}, ansUnsub = null, editIdx = -1, curQ = null;
 
 function startHost(code){
@@ -574,7 +589,7 @@ async function guard(fn){ if(busy) return; busy = true; try{ await fn(); } final
 // パネルを開く（受付中なら先に締め切る）
 function openPanel(i){ return guard(async () => {
   if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
-  const panels = splitPanels(curQ.lyric);
+  const panels = curPanels();
   if(i == null || H.shown['p'+i] != null) return;
   const patch = {};
   if(H.phase === 'open'){ await freshAns(); Object.assign(patch, judgePatch()); }
@@ -621,7 +636,7 @@ $('hReveal').onclick = () => guard(async () => {
   if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
   let patch = {};
   if(H.phase === 'open'){ await freshAns(); patch = judgePatch(); }
-  splitPanels(curQ.lyric).forEach((t,i) => patch['shown/p'+i] = t);
+  curPanels().forEach((t,i) => patch['shown/p'+i] = t);
   patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '' }; patch.newIdx = -1;
   await saveH(patch);
 });
@@ -631,8 +646,10 @@ function startQuestion(idx){
   if(!panels.length){ alert('パネルの言葉が入っていません'); return; }
   if(H && H.phase === 'open' && !confirm('いまの問題は受付中です。締め切らずに次の問題へ進みますか？')) return;
   const base = { ...(H.scores || {}) };
+  const order = panels.map((_,k) => k);
+  if(q.shuffle) for(let k = order.length - 1; k > 0; k--){ const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
   saveH({ qid: newId(), qsrc: q.id, qno: (H.qno || 0) + 1, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
-    last: null, answer: null, phase: 'wait', pts: ptsFor(1, panels.length, H.top, H.dec), newIdx: -1 });
+    last: null, answer: null, phase: 'wait', pts: ptsFor(1, panels.length, H.top, H.dec), newIdx: -1, order: order.join(',') });
   q.used = true; saveQ(); renderQList();
 }
 $('hNextQ').onclick = () => {
@@ -662,7 +679,7 @@ function renderHost(){
   $('hQSub').textContent = H.qid ? `${H.step||0}／${H.n}枚` : '';
   const nextStep = H.phase === 'open' ? H.step : (H.step||0) + 1;
   $('hPts').textContent = H.qid && H.phase !== 'reveal' && nextStep <= H.n ? (H.phase === 'open' ? `いま正解で ${curPts(H.step)}点` : `次のパネルで ${curPts(nextStep)}点`) : '';
-  const panels = curQ ? splitPanels(curQ.lyric) : [];
+  const panels = curPanels();
   $('hTiles').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(cols(H.n||0), 4))},1fr)`;
   $('hTiles').innerHTML = H.n ? tilesHTML(H.n, H.shown, 'tile', { pick: H.phase !== 'reveal' && !!curQ, peek: panels }) : '';
   const canOpen = !!H.qid && H.phase !== 'reveal' && closedIdx().length > 0 && !!curQ;
@@ -715,7 +732,8 @@ $('qList').onclick = e => {
   if(b.dataset.edit != null) openEdit(+b.dataset.edit);
 };
 function openEdit(i){
-  editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'' };
+  editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'', shuffle:false };
+  $('eShuffle').checked = !!q.shuffle;
   $('qEditTitle').textContent = i >= 0 ? `第${i+1}問を編集` : '問題を追加';
   $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eLyric').value = q.lyric;
   $('eDel').classList.toggle('hidden', i < 0); $('eErr').textContent = '';
@@ -729,9 +747,15 @@ function renderPrev(){
 }
 $('eLyric').addEventListener('input', renderPrev);
 $('qAdd').onclick = () => openEdit(-1);
+$('qSamples').onclick = () => {
+  const have = new Set(Q.map(q => nz(q.title)));
+  const add = SAMPLES.filter(x => !have.has(nz(x.title))).map(x => ({ id: newId(), ...x }));
+  Q.push(...add); saveQ(); renderQList();
+  $('qSampleNote').textContent = add.length ? `サンプルを${add.length}問入れました。` : 'サンプルはもう全部入っています。';
+};
 $('eCancel').onclick = () => $('qEdit').classList.add('hidden');
 $('eSave').onclick = () => {
-  const q = { title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), lyric: $('eLyric').value.trim() };
+  const q = { title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), lyric: $('eLyric').value.trim(), shuffle: $('eShuffle').checked };
   if(!q.title){ $('eErr').textContent = '曲名を入れてください'; return; }
   if(splitPanels(q.lyric).length < 2){ $('eErr').textContent = 'パネルは2枚以上にしてください（「/」か改行で区切ります）'; return; }
   if(editIdx >= 0) Q[editIdx] = { ...Q[editIdx], ...q }; else Q.push({ id: newId(), ...q });
@@ -739,12 +763,12 @@ $('eSave').onclick = () => {
   if(H && editIdx >= 0 && Q[editIdx].id === H.qsrc){ curQ = Q[editIdx]; renderHost(); }
 };
 $('eDel').onclick = () => { if(editIdx >= 0 && confirm('この問題を削除しますか？')){ Q.splice(editIdx, 1); saveQ(); $('qEdit').classList.add('hidden'); renderQList(); } };
-$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric}) => ({title,alias,artist,lyric}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
+$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,shuffle}) => ({title,alias,artist,lyric,shuffle:!!shuffle}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
 $('ioImport').onclick = () => {
   try{
     const arr = JSON.parse($('ioText').value);
     if(!Array.isArray(arr)) throw 0;
-    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), lyric: String(x.lyric) }));
+    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), lyric: String(x.lyric), shuffle: !!x.shuffle }));
     Q.push(...add); saveQ(); renderQList(); $('ioErr').textContent = `${add.length}問を読み込みました`;
   }catch(e){ $('ioErr').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください'; }
 };
