@@ -10,11 +10,20 @@
   body{margin:0; min-height:100vh; min-height:100dvh; color:#fff;
     font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
     background:#0b0820;
-    background-image:
-      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.28), transparent 60%),
-      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.055) 0deg 5deg, transparent 5deg 12deg),
-      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
-      linear-gradient(180deg, #1c1250 0%, #0b0820 100%);
+    background:
+      linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)) 0 0/100% 1px no-repeat,
+      linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.22)) 0 13px/100% 1px no-repeat,
+      repeating-linear-gradient(60deg, transparent 0 6px, rgba(200,200,235,.28) 6px 7.5px) 0 0/100% 14px no-repeat,
+      repeating-linear-gradient(-60deg, transparent 0 6px, rgba(200,200,235,.28) 6px 7.5px) 0 0/100% 14px no-repeat,
+      linear-gradient(#2a2650,#1a1738) 0 0/100% 14px no-repeat,
+      radial-gradient(circle, #fff3c4 0 2px, rgba(255,214,102,.7) 3px, rgba(255,214,102,0) 7px) 28px 14px/56px 16px repeat-x,
+      radial-gradient(ellipse 70% 45% at 50% 0%, rgba(255,214,102,.14), transparent 70%),
+      linear-gradient(rgba(255,214,102,.65),rgba(255,214,102,.65)) left 0 bottom 22px/100% 2px no-repeat,
+      linear-gradient(to top, rgba(255,214,102,.12), rgba(255,214,102,0)) left 0 bottom 24px/100% 40px no-repeat,
+      repeating-linear-gradient(90deg, transparent 0 8%, rgba(255,255,255,.05) 8% 8.3%) left 0 bottom 0/100% 22px no-repeat,
+      linear-gradient(#22184e,#120c30) left 0 bottom 0/100% 22px no-repeat,
+      radial-gradient(ellipse 120% 70% at 50% 110%, #2c1868 0%, transparent 60%),
+      linear-gradient(180deg, #161038 0%, #090621 100%) #0b0820;
     background-attachment:fixed}
   .wrap{max-width:760px; margin:0 auto; padding:20px 16px 48px}
   .logo{text-align:center; font-weight:900; font-size:38px; line-height:1.15; letter-spacing:.06em; margin:18px 0 6px;
