@@ -388,7 +388,7 @@
         <div><label class="f">1枚の制限時間（秒）</label><input type="number" id="sLimit" min="0" value="30"></div>
       </div>
       <div class="muted" style="margin-top:6px" id="sNote"></div>
-      <div class="muted" style="margin-top:4px">パネルを開くと制限時間のカウントが始まり、0秒で自動的に締め切ります（0にするとタイマーなし）。参加者は締め切りまで何度でも答えを出し直せて、締め切った時点の最後の答えで1枚につき1回判定します。</div>
+      <div class="muted" style="margin-top:4px">パネルを開くと制限時間のカウントが始まり、0秒で自動的に締め切ります（0にするとタイマーなし）。参加者は締め切りまで何度でも答えを出し直せて、締め切った時点の最後の答えで1枚につき1回判定します。押し間違いを防ぐため、「答えを発表」は参加者全員が正解したときか、最後のパネルの判定を確定したあとだけ押せます。</div>
     </div>
 
     <div class="card">
@@ -855,8 +855,16 @@ function setJudge(pid, val){
   saveH(p);
 }
 $('hAnsList').onclick = e => { const b = e.target.closest('button[data-pid]'); if(b) setJudge(b.dataset.pid, b.dataset.v === '1'); };
+// 「答えを発表」は、参加者全員が正解したとき、または全部のパネルを開いて判定を確定したあとだけ押せる（押し間違い防止）
+function canReveal(){
+  if(!H || !H.qid || !curQ || H.phase === 'reveal') return false;
+  const ids = Object.keys(names), res = H.results || {};
+  const allHit = ids.length > 0 && ids.every(id => res[id]) && H.phase !== 'open' && H.phase !== 'judging';
+  const lastDone = (H.step || 0) >= (H.n || 0) && H.phase === 'closed';
+  return allHit || lastDone;
+}
 $('hReveal').onclick = () => guard(async () => {
-  if(!H || !H.qid || !curQ || H.phase === 'reveal' || H.phase === 'open') return;
+  if(!canReveal()) return;
   let patch = {};
   if(H.phase === 'judging') patch = confirmPatch();
   curPanels().forEach((t,i) => patch['shown/p'+i] = t);
@@ -914,7 +922,9 @@ function renderHost(){
   $('hClose').disabled = !(H.phase === 'open' || H.phase === 'judging');
   $('hClose').textContent = H.phase === 'judging' ? '判定を確定' : '締め切る';
   $('hClose').classList.toggle('primary', H.phase === 'judging');
-  $('hReveal').disabled = !H.qid || H.phase === 'reveal' || H.phase === 'open' || !curQ;
+  const rv = canReveal();
+  $('hReveal').disabled = !rv;
+  $('hReveal').textContent = rv || !H.qid || H.phase === 'reveal' ? '答えを発表' : '答えを発表（全員正解か最後の判定後）';
   if(H.qid && !curQ) $('hQSub').textContent += '（この端末の問題リストにない問題です）';
   renderRank(); renderAns(); renderQList(); renderNote();
 }
