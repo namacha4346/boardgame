@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クイズ一覧</title>
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{background:#0b0820}
+  body{margin:0; min-height:100vh; min-height:100dvh; color:#fff;
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    background:#0b0820;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.28), transparent 60%),
+      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.055) 0deg 5deg, transparent 5deg 12deg),
+      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
+      linear-gradient(180deg, #1c1250 0%, #0b0820 100%);
+    background-attachment:fixed}
+  .wrap{max-width:760px; margin:0 auto; padding:20px 16px 48px}
+  .logo{text-align:center; font-weight:900; font-size:38px; line-height:1.15; letter-spacing:.06em; margin:18px 0 6px;
+    background:linear-gradient(180deg,#fff6cf 0%,#ffd666 45%,#e89a12 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 0 #7a4a00) drop-shadow(0 0 14px rgba(255,200,80,.45))}
+  .logo small{display:block; font-size:11px; letter-spacing:.42em; color:#c9c2e8; -webkit-text-fill-color:#c9c2e8; margin-bottom:4px; font-weight:800}
+  .lead{text-align:center; color:#c9c2e8; font-size:14px; margin:0 0 22px}
+  .list{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px}
+  .q{display:flex; flex-direction:column; gap:8px; text-decoration:none; color:#fff;
+    background:rgba(20,14,52,.78); border:1px solid rgba(255,214,102,.35); border-radius:16px; padding:16px;
+    box-shadow:0 0 24px rgba(120,90,255,.18); transition:transform .12s, box-shadow .12s, border-color .12s}
+  .q:hover, .q:focus-visible{transform:translateY(-2px); border-color:#ffd666; box-shadow:0 0 0 2px rgba(255,214,102,.35), 0 0 28px rgba(255,214,102,.25); outline:none}
+  .q .no{font-size:10px; font-weight:800; letter-spacing:.3em; color:#c9c2e8}
+  .q h2{margin:0; font-size:21px; color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.35); letter-spacing:.04em}
+  .q p{margin:0; font-size:13px; line-height:1.6; color:#e9e3ff; flex:1}
+  .q .tags{display:flex; gap:6px; flex-wrap:wrap}
+  .q .tags span{font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:rgba(255,255,255,.1); color:#e9e3ff; border:1px solid rgba(255,214,102,.25)}
+  .q .go{margin-top:4px; text-align:center; font-weight:800; padding:11px; border-radius:12px;
+    background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 4px 0 #a86a00, 0 0 18px rgba(255,190,60,.35); text-shadow:0 1px 0 rgba(255,255,255,.4)}
+  .q:active .go{transform:translateY(3px); box-shadow:0 1px 0 #a86a00}
+  .foot{margin-top:26px; text-align:center; color:#8f86b8; font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo"><small>QUIZ STUDIO</small>クイズ一覧</div>
+  <p class="lead">遊びたいクイズを選んでください</p>
+  <div class="list" id="list"></div>
+  <p class="foot">司会は部屋を作り、参加者は部屋コードか共有リンクから入ります</p>
+</div>
+<script>
+// ===== クイズの一覧 =====
+// 新しいクイズを足すときは、ここに { } を1つ追加するだけでOK（上から順に並びます）
+//   name: 表示名 / en: 小さな英字 / url: ページの場所（quiz フォルダからの相対） / desc: 説明 / tags: 目安
+const QUIZZES = [
+  { name:'早押しボタン', en:'BUZZER', url:'./',
+    desc:'スマホが早押しボタンになります。いちばん早く押した人やチームが画面に出るので、ふつうの早押しクイズに使えます。',
+    tags:['チーム対抗OK','問題は自由'] },
+  { name:'歌詞パネルクイズ', en:'LYRICS PANEL', url:'lyrics.html',
+    desc:'歌詞の単語が書かれた9枚のパネルを1枚ずつ開き、曲名を当てます。少ない枚数で当てるほど高得点です。',
+    tags:['9枚パネル','唱歌・童謡'] },
+  { name:'連想ワードクイズ', en:'ASSOCIATION', url:'rensou.html',
+    desc:'お題から連想する言葉のパネルを1枚ずつ開き、お題を当てます。最初は遠い言葉、だんだんヒントが近づきます。',
+    tags:['9枚パネル','1枚30秒'] },
+];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('list').innerHTML = QUIZZES.map((q,i) => `
+  <a class="q" href="${esc(q.url)}">
+    <div class="no">No.${String(i+1).padStart(2,'0')}　${esc(q.en||'')}</div>
+    <h2>${esc(q.name)}</h2>
+    <p>${esc(q.desc||'')}</p>
+    ${(q.tags&&q.tags.length) ? `<div class="tags">${q.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>` : ''}
+    <div class="go">このクイズで遊ぶ</div>
+  </a>`).join('');
+</script>
+</body>
+</html>
