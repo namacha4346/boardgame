@@ -197,6 +197,24 @@
   #monitor .mScores div{border:.15vw solid rgba(255,255,255,.35); box-shadow:inset 0 .2vw 0 rgba(255,255,255,.25)}
   #monStart{background:rgba(11,8,32,.92)}
   #monStart button{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 5px 0 #a86a00, 0 0 22px rgba(255,190,60,.45)}
+
+  /* ===== モニターの読みやすさ（遠くの席・プロジェクター向け） ===== */
+  html:fullscreen #monitor .mFs, html:-webkit-full-screen #monitor .mFs{display:none}
+  #monitor .mSide h3{font-size:clamp(16px,2vw,34px)}
+  #monitor .mJoin{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vw; text-align:center; z-index:1}
+  #monitor .mJoin .jl{font-size:clamp(16px,1.8vw,30px); color:#c9c2e8; letter-spacing:.3em; font-weight:800}
+  #monitor .mJoin .jc{font-size:min(7vw,12vh); font-weight:900; letter-spacing:.2em; color:#ffd666; text-shadow:0 0 1.2vw rgba(255,214,102,.5); line-height:1}
+  #monitor .mJoin .jq{background:#fff; padding:1vw; border-radius:1vw; line-height:0}
+  #monitor .mJoin .jq img, #monitor .mJoin .jq canvas{display:block}
+  #monitor .mJoin .jt{font-size:clamp(18px,2.2vw,36px); font-weight:800; color:#fff}
+  #monitor .mOrd .nm small{font-size:clamp(13px,1.5vw,26px)}
+  #monitor .mOrd .df{font-size:clamp(14px,1.7vw,28px)}
+  #monitor .mScores div:nth-child(4){color:#2a1700}
+  #monitor .mAns{z-index:2}
+  #monitor .mBig{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2vw; gap:1vw; font-weight:900}
+  #monitor .mBig .bt{font-size:min(8vw,14vh); line-height:1.15}
+  #monitor .mBig .bs{font-size:min(4vw,7vh); color:#fff}
+  #monitor .mBig .bl{font-size:clamp(18px,2.4vw,40px); color:#c9c2e8; letter-spacing:.2em}
 </style>
 </head>
 <body class="pl">
@@ -271,6 +289,8 @@
       <div class="mAudio hidden" id="mAudio"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="mImg hidden" id="mImg"></div>
       <div class="mAns" id="mAns"><small>答え</small><span id="mAnsT"></span></div>
+      <div class="mBig hidden" id="mBig"></div>
+      <div class="mJoin hidden" id="mJoin"><div class="jl">ROOM</div><div class="jc" id="mJoinCode"></div><div class="jq" id="mJoinQr"></div><div class="jt">スマホで読み取って参加してください</div></div>
     </div>
     <div class="mSide"><h3>押した順</h3><ul class="mOrd" id="mOrd"></ul></div>
     <div class="mScores" id="mScores"></div>
@@ -1120,6 +1140,31 @@ function monStatus(){
   else if(M.phase==='closed'){ if(M.result!=null){ txt=(M.teams[M.result]?.name||'')+'　正解！'; bg='var(--st-reveal)'; } else txt='締め切り'; }
   if(st.textContent!==txt) st.textContent=txt;
   st.style.background=bg;
+  monBig(a);
+}
+// 問題文がないときは、大きな画面に「今起きていること」を大きく出す（始まる前は参加用QR）
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function monBig(a){
+  const big=$('mBig'), jn=$('mJoin');
+  const noQ = !monQ();
+  const before = !M.round && M.phase==='idle';
+  jn.classList.toggle('hidden', !before);
+  if(before && jn.dataset.room!==room){
+    jn.dataset.room=room; $('mJoinCode').textContent=room; $('mJoinQr').innerHTML='';
+    const sz=Math.round(Math.max(140, Math.min(innerHeight*.34, innerWidth*.22)));
+    try{ new QRCode($('mJoinQr'), { text: joinLink(room), width: sz, height: sz, correctLevel: QRCode.CorrectLevel.L }); }catch(e){}
+  }
+  let html='';
+  if(noQ && !before){
+    if(Date.now() < mNgUntil) html='<div class="bt" style="color:#ff8a8e">不正解…</div>';
+    else if(M.phase==='open' && a) html=`<div class="bl">回答中</div><div class="bt" style="color:${COLORS[a.team]}">${esc(M.teams[a.team]?.name||'')}</div><div class="bs">${esc(a.name)} さん</div>`;
+    else if(M.phase==='open') html=`<div class="bl">第${M.round}問</div><div class="bt">${(M.locked||[]).length?'受付中（お手つき以外）':'受付中'}</div>`;
+    else if(M.phase==='closed' && M.result!=null) html=`<div class="bl">第${M.round}問</div><div class="bt" style="color:${COLORS[M.result]}">${esc(M.teams[M.result]?.name||'')}</div><div class="bs">正解！</div>`;
+    else if(M.phase==='closed') html=`<div class="bl">第${M.round}問</div><div class="bt">締め切り</div>`;
+    else html=`<div class="bt">まもなく開始</div>`;
+  }
+  big.classList.toggle('hidden', !html);
+  if(big.dataset.h!==html){ big.dataset.h=html; big.innerHTML=html; }
 }
 function monTick(){
   if(!M) return;

@@ -254,6 +254,25 @@
   #monitor .mTimer{font-size:3vw; font-weight:900; font-family:ui-monospace,"Courier New",monospace; min-width:7vw; text-align:center; padding:.4vw 1.2vw; border-radius:1vw; background:#0b0b0b; color:#ff8a3d; text-shadow:0 0 .8vw rgba(255,120,40,.85); border:.2vw solid #ffd666}
   #monitor .mTimer.warn{color:#ff5a5f; text-shadow:0 0 1vw rgba(255,60,60,.9); animation:tpulse 1s infinite}
   #monitor .mTimer.zero{animation:none}
+
+  /* ===== モニターの読みやすさ（遠くの席・プロジェクター向け） ===== */
+  html:fullscreen #monitor .mFs, html:-webkit-full-screen #monitor .mFs{display:none}
+  #monitor .mSide h3{font-size:clamp(16px,2vw,34px)}
+  #monitor .mJoin{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2vw; text-align:center; z-index:1}
+  #monitor .mJoin .jl{font-size:clamp(16px,1.8vw,30px); color:#c9c2e8; letter-spacing:.3em; font-weight:800}
+  #monitor .mJoin .jc{font-size:min(7vw,12vh); font-weight:900; letter-spacing:.2em; color:#ffd666; text-shadow:0 0 1.2vw rgba(255,214,102,.5); line-height:1}
+  #monitor .mJoin .jq{background:#fff; padding:1vw; border-radius:1vw; line-height:0}
+  #monitor .mJoin .jq img, #monitor .mJoin .jq canvas{display:block}
+  #monitor .mJoin .jt{font-size:clamp(18px,2.2vw,36px); font-weight:800; color:#fff}
+  #monitor .mTimer{font-size:5.2vw; font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif; font-weight:900; min-width:9vw; padding:.2vw 1.2vw; line-height:1.1; text-shadow:0 0 .4vw rgba(255,120,40,.6)}
+  #monitor .mTimer.warn{text-shadow:0 0 .5vw rgba(255,60,60,.7)}
+  #monitor .mInfo .cnt{font-size:clamp(18px,2.4vw,40px)}
+  #monitor .mRank li{background:rgba(255,255,255,.07); border:.12vw solid rgba(255,214,102,.35); font-size:clamp(16px,2vw,34px)}
+  #monitor .mRank li.hit{background:linear-gradient(180deg,#1f7a45,#145a32); border-color:#b6f0cb}
+  #monitor .mRank .p{color:#fff; text-shadow:none; font-family:inherit; font-weight:900; font-size:clamp(18px,2.4vw,40px)}
+  #monitor .mRank .g{font-size:clamp(14px,1.8vw,30px)}
+  #monitor .mRank.dense li{padding:.45vw 1vw; margin-bottom:.4vw; font-size:clamp(14px,1.7vw,28px)}
+  #monitor .mRank li.more{background:none; border:0; color:#c9c2e8; justify-content:center}
 </style>
 </head>
 <body class="pl">
@@ -446,6 +465,7 @@
       <div class="mTiles" id="mTiles"></div>
       <div class="mInfo"><span class="cnt" id="mCnt"></span><span class="who" id="mWho"></span></div>
       <div class="mAns" id="mAns"></div>
+      <div class="mJoin hidden" id="mJoin"><div class="jl">ROOM</div><div class="jc" id="mJoinCode"></div><div class="jq" id="mJoinQr"></div><div class="jt">スマホで読み取って参加してください</div></div>
     </div>
     <div class="mSide"><h3>ランキング</h3><ul class="mRank" id="mRank"></ul></div>
     <button class="mFs" id="mFs">全画面</button>
@@ -1115,7 +1135,8 @@ function renderMonitor(){
   if(!M) return;
   $('mNo').textContent = M.qno ? `第${M.qno}問` : '連想ワードクイズ';
   const st = $('mStat'), n = M.n || 0;
-  const map = { idle:['まもなく開始','var(--st-wait)'], wait:['これは何？','var(--st-wait)'], open:[`${M.step}枚目　回答受付中！`,'var(--st-open)'], judging:[`${M.step}枚目　締め切り　判定中…`,'var(--st-judge)'], closed:[`${M.step}枚目　判定`, (M.last && Object.values(M.last.ok || {}).some(Boolean)) ? 'var(--st-done)' : 'var(--st-wait)'], reveal:['正解発表','var(--st-reveal)'] };
+  const lastHits = M.last ? Object.values(M.last.ok || {}).filter(Boolean).length : 0;
+  const map = { idle:['まもなく開始','var(--st-wait)'], wait:['これは何？','var(--st-wait)'], open:[`${M.step}枚目　回答受付中！`,'var(--st-open)'], judging:[`${M.step}枚目　締め切り　判定中…`,'var(--st-judge)'], closed:[lastHits ? `${M.step}枚目　正解 ${lastHits}人！` : `${M.step}枚目　正解者なし`, lastHits ? 'var(--st-done)' : 'var(--st-wait)'], reveal:['正解発表','var(--st-reveal)'] };
   const m = map[M.phase] || map.idle; st.textContent = m[0]; st.style.background = m[1];
   const ml = remainSec(M); const mt = $('mTimer'); mt.classList.toggle('hidden', ml == null); if(ml != null){ mt.textContent = ml; mt.classList.toggle('warn', ml <= 5); mt.classList.toggle('zero', ml === 0); }
   const pe = $('mPts');
@@ -1142,11 +1163,18 @@ function renderMonitor(){
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
   requestAnimationFrame(() => fitTiles(tl));
-  const list = ranking(M.scores, names).slice(0, 12);
+  const jn = $('mJoin'); jn.classList.toggle('hidden', !!M.qid);
+  if(!M.qid && jn.dataset.room !== room){
+    jn.dataset.room = room; $('mJoinCode').textContent = room; $('mJoinQr').innerHTML = '';
+    const sz = Math.round(Math.max(140, Math.min(innerHeight * .36, innerWidth * .22)));
+    try{ new QRCode($('mJoinQr'), { text: joinLink(room), width: sz, height: sz }); }catch(e){}
+  }
+  const all = ranking(M.scores, names), list = all.slice(0, 12);
+  $('mRank').classList.toggle('dense', all.length > 8);
   $('mRank').innerHTML = list.map(x => {
     const r = results[x.id];
     return `<li class="${r && (M.phase==='reveal' || (M.last && M.last.step===r.step && M.phase==='closed')) ? 'hit':''}"><span class="r">${x.rank}</span><span class="n">${esc(x.name)}</span>${r && M.phase==='reveal' ? `<span class="g">+${r.pts}</span>` : ''}<span class="p">${x.pts}</span></li>`;
-  }).join('');
+  }).join('') + (all.length > list.length ? `<li class="more">ほか ${all.length - list.length}人</li>` : '');
 }
 // パネルの文字を枠に収まる一番大きいサイズにする（閉じたパネルの番号もそろえる）
 function fitTiles(tl){
