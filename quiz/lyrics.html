@@ -180,14 +180,14 @@
         <div style="flex:2"><b id="hQTitle">―</b> <span class="muted" id="hQSub"></span></div>
         <div class="ptsNow" id="hPts" style="text-align:right"></div>
       </div>
-      <div class="muted" style="margin-bottom:6px">青いパネルを押すと、そのパネルが開いて回答受付が始まります（受付中なら先に締め切って判定します）。</div>
+      <div class="muted" style="margin-bottom:6px">青いパネルを押すと、そのパネルが開いて回答受付が始まります。「締め切る」を押すと自動判定が出るので、○×を直してから「判定を確定」を押すと、参加者とモニターに結果が出ます。</div>
       <div class="tiles" id="hTiles"></div>
       <div class="row" style="margin-top:10px">
         <button class="btn blue" id="hNext">次を開く</button>
         <button class="btn" id="hRand">ランダムに開く</button>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="btn" id="hClose">締め切って判定</button>
+        <button class="btn" id="hClose">締め切る</button>
         <button class="btn primary" id="hReveal">答えを発表</button>
       </div>
       <div class="row" style="margin-top:8px">
@@ -223,7 +223,7 @@
       <label class="f">発表時に出す文字（歌手名など・なくてもOK）</label>
       <input type="text" id="eArtist" placeholder="例：文部省唱歌">
       <label class="f">パネルに出す単語（「/」か改行で区切ると1語ずつのパネルになります）</label>
-      <textarea id="eLyric" placeholder="例：夢/川/山/小鮒/うさぎ/忘れがたき"></textarea>
+      <textarea id="eLyric" placeholder="例：父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき"></textarea>
       <div class="muted" style="margin-top:4px">歌詞の中から手がかりになる単語を選んで並べます。文としてつながっていなくて大丈夫です。左から順に開くので、難しい単語を先に、決め手になる単語を後ろに置くのがおすすめです。</div>
       <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px"><input type="checkbox" id="eShuffle"> 出題するたびにパネルの並びをシャッフルする</label>
       <div class="muted" id="eCount" style="margin:6px 0"></div>
@@ -338,7 +338,7 @@ function ptsFor(step, n, top, dec){
   const D = Number(dec) >= 0 && dec !== '' && dec != null ? Number(dec) : 1;
   return Math.max(1, Math.round(T - (step - 1) * D));
 }
-function cols(n){ return n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : n <= 12 ? 4 : 5; }
+function cols(n){ return n <= 4 ? n : n <= 6 ? 3 : n === 9 ? 3 : n <= 12 ? 4 : 5; }   // 9枚は3×3
 function ranking(scores, names){
   const ids = Object.keys(names || {});
   Object.keys(scores || {}).forEach(id => { if(!ids.includes(id)) ids.push(id); });
@@ -497,6 +497,7 @@ function renderPlayer(){
     }
     return;
   }
+  if(S.phase === 'judging'){ msg.textContent = '締め切りました。判定中です…'; return; }
   if(S.phase === 'closed'){
     const L = S.last || {};
     const mine = L.ok && Object.prototype.hasOwnProperty.call(L.ok, myId) ? L.ok[myId] : null;
@@ -524,17 +525,22 @@ $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComp
 // =====================================================================
 // テスト用サンプル：1929年より前に発表され、著作権の切れた唱歌・童謡だけ
 const SAMPLES = [
-  { title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: '夢/川/山/小鮒/うさぎ/忘れがたき' },
-  { title: '紅葉', alias: 'もみじ, こうよう', artist: '文部省唱歌（1911年）', lyric: '夕日/松/蔦/楓/裾模様/山紅葉' },
-  { title: '朧月夜', alias: 'おぼろ月夜, おぼろづきよ', artist: '文部省唱歌（1914年）', lyric: '入り日/山の端/霞/春風/夕月/菜の花畠' },
-  { title: '浜辺の歌', alias: 'はまべのうた, 浜辺のうた, 浜べの歌', artist: '作詞 林古溪・作曲 成田為三（1918年）', lyric: '雲/昔/貝の色/風の音/寄する波/浜辺' },
-  { title: '七つの子', alias: 'ななつのこ, 7つの子', artist: '作詞 野口雨情・作曲 本居長世（1921年）', lyric: '山/なぜ/かわいい/子/七つ/からす' },
-  { title: 'シャボン玉', alias: 'しゃぼんだま, しゃぼん玉', artist: '作詞 野口雨情・作曲 中山晋平（1922年）', lyric: '風/屋根/こわれて/消えた/とんだ/とばそ' }
+  { title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: '父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき' },
+  { title: '紅葉', alias: 'もみじ, こうよう', artist: '文部省唱歌（1911年）', lyric: '夕日/錦/波/松/蔦/楓/裾模様/赤や黄色/山紅葉' },
+  { title: '朧月夜', alias: 'おぼろ月夜, おぼろづきよ', artist: '文部省唱歌（1914年）', lyric: '火影/蛙/かねの音/入り日/山の端/霞/春風/夕月/菜の花畠' },
+  { title: '浜辺の歌', alias: 'はまべのうた, 浜辺のうた, 浜べの歌', artist: '作詞 林古溪・作曲 成田為三（1918年）', lyric: '月の色/星のかげ/雲/昔/貝の色/風の音/寄する波/さまよえば/浜辺' },
+  { title: '七つの子', alias: 'ななつのこ, 7つの子', artist: '作詞 野口雨情・作曲 本居長世（1921年）', lyric: '古巣/丸い眼/いい子/山/なぜ/かわいい/子/七つ/からす' },
+  { title: 'シャボン玉', alias: 'しゃぼんだま, しゃぼん玉', artist: '作詞 野口雨情・作曲 中山晋平（1922年）', lyric: '生まれて/飛ばずに/風/すぐに/屋根/こわれて/消えた/とんだ/とばそ' }
 ];
 let Q = LS.get('qs', null);
 if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); }
 // 前の版のサンプル（文のパネル）が残っていたら、単語パネルの版に置きかえる
-Q.forEach(q => { if(q.lyric === 'うさぎ追いし/かの山/小鮒釣りし/かの川/夢は今も/めぐりて'){ q.lyric = SAMPLES[0].lyric; LS.set('qs', Q); } });
+const OLD_SAMPLES = ['うさぎ追いし/かの山/小鮒釣りし/かの川/夢は今も/めぐりて', '夢/川/山/小鮒/うさぎ/忘れがたき', '夕日/松/蔦/楓/裾模様/山紅葉',
+  '入り日/山の端/霞/春風/夕月/菜の花畠', '雲/昔/貝の色/風の音/寄する波/浜辺', '山/なぜ/かわいい/子/七つ/からす', '風/屋根/こわれて/消えた/とんだ/とばそ'];
+Q.forEach(q => {
+  if(!OLD_SAMPLES.includes(q.lyric)) return;
+  const nw = SAMPLES.find(x => nz(x.title) === nz(q.title)); if(nw){ q.lyric = nw.lyric; LS.set('qs', Q); }
+});
 const saveQ = () => LS.set('qs', Q);
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
 function curPanels(){
@@ -593,8 +599,9 @@ function openPanel(i){ return guard(async () => {
   if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
   const panels = curPanels();
   if(i == null || H.shown['p'+i] != null) return;
+  if(H.phase === 'open') return;   // 受付中は先に締め切る
   const patch = {};
-  if(H.phase === 'open'){ await freshAns(); Object.assign(patch, judgePatch()); }
+  if(H.phase === 'judging') Object.assign(patch, confirmPatch());   // 判定確認中なら、その判定で確定してから開く
   const step = (H.step || 0) + 1;
   patch['shown/p'+i] = panels[i];
   patch.step = step; patch.phase = 'open'; patch.newIdx = i; patch.pts = curPts(step);
@@ -605,16 +612,20 @@ $('hNext').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[0])
 $('hRand').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[Math.floor(Math.random()*c.length)]); };
 $('hTiles').onclick = e => { const t = e.target.closest('.tile.closed'); if(t) openPanel(+t.dataset.i); };
 
-// 自動判定 → results / scores / last を作る
-function judgePatch(overrides){
+// 自動判定（まだ参加者には出さない下書き）
+function autoJudge(){
   const ok = {};
   const already = H.results || {};
   Object.keys(ans).forEach(pid => {
     if(already[pid] && already[pid].step !== H.step) return;   // 前のパネルで正解済み
-    const o = overrides && Object.prototype.hasOwnProperty.call(overrides, pid) ? overrides[pid] : null;
-    ok[pid] = o != null ? o : isCorrect(ans[pid].text, curQ ? curQ.title : '', curQ ? curQ.alias : '');
+    ok[pid] = isCorrect(ans[pid].text, curQ ? curQ.title : '', curQ ? curQ.alias : '');
   });
-  return resultsPatch(ok, H.step);
+  return ok;
+}
+// 下書きの判定を確定して、得点と結果を参加者・モニターに出す
+function confirmPatch(){
+  const d = H.draft && H.draft.step === H.step ? (H.draft.ok || {}) : {};
+  return { ...resultsPatch(d, H.step), draft: null };
 }
 function resultsPatch(ok, step){
   const results = {};
@@ -625,19 +636,28 @@ function resultsPatch(ok, step){
   Object.keys(results).forEach(pid => { scores[pid] = (scores[pid] || 0) + results[pid].pts; });
   return { results, scores, last: { step, ok }, phase: 'closed' };
 }
-$('hClose').onclick = () => guard(async () => { if(H && H.phase === 'open'){ await freshAns(); await saveH(judgePatch()); } });
+$('hClose').onclick = () => guard(async () => {
+  if(!H) return;
+  if(H.phase === 'open'){ await freshAns(); await saveH({ phase: 'judging', draft: { step: H.step, ok: autoJudge() } }); }
+  else if(H.phase === 'judging'){ await saveH(confirmPatch()); }
+});
 function setJudge(pid, val){
-  if(!H || H.phase === 'open' || !H.last || H.last.step !== H.step) return;
-  const ok = { ...(H.last.ok || {}) }; ok[pid] = val;
+  if(!H) return;
+  if(H.phase === 'judging'){   // 確定前：下書きだけ直す（参加者にはまだ出ない）
+    saveH({ ['draft/ok/' + pid]: val });
+    return;
+  }
+  if(H.phase === 'open' || !H.last || H.last.step !== H.step) return;
+  const ok = { ...(H.last.ok || {}) }; ok[pid] = val;   // 確定後・発表後に直したときはすぐ反映
   const p = resultsPatch(ok, H.step);
   if(H.phase === 'reveal') p.phase = 'reveal';
   saveH(p);
 }
 $('hAnsList').onclick = e => { const b = e.target.closest('button[data-pid]'); if(b) setJudge(b.dataset.pid, b.dataset.v === '1'); };
 $('hReveal').onclick = () => guard(async () => {
-  if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
+  if(!H || !H.qid || !curQ || H.phase === 'reveal' || H.phase === 'open') return;
   let patch = {};
-  if(H.phase === 'open'){ await freshAns(); patch = judgePatch(); }
+  if(H.phase === 'judging') patch = confirmPatch();
   curPanels().forEach((t,i) => patch['shown/p'+i] = t);
   patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '' }; patch.newIdx = -1;
   await saveH(patch);
@@ -646,11 +666,11 @@ function startQuestion(idx){
   const q = Q[idx]; if(!q) return;
   const panels = splitPanels(q.lyric);
   if(!panels.length){ alert('パネルの言葉が入っていません'); return; }
-  if(H && H.phase === 'open' && !confirm('いまの問題は受付中です。締め切らずに次の問題へ進みますか？')) return;
+  if(H && (H.phase === 'open' || H.phase === 'judging') && !confirm('いまの問題はまだ判定を確定していません。このパネルの回答は得点にせずに次の問題へ進みますか？')) return;
   const base = { ...(H.scores || {}) };
   const order = panels.map((_,k) => k);
   if(q.shuffle) for(let k = order.length - 1; k > 0; k--){ const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
-  saveH({ qid: newId(), qsrc: q.id, qno: (H.qno || 0) + 1, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
+  saveH({ draft: null, qid: newId(), qsrc: q.id, qno: (H.qno || 0) + 1, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
     last: null, answer: null, phase: 'wait', pts: ptsFor(1, panels.length, H.top, H.dec), newIdx: -1, order: order.join(',') });
   q.used = true; saveQ(); renderQList();
 }
@@ -675,7 +695,7 @@ $('hRank').onclick = e => {
 function renderHost(){
   if(!H || $('host').classList.contains('hidden')) return;
   const ph = $('hPhase');
-  const map = { idle:['問題を選んでください','#888'], wait:['最初のパネルを開いてください','#6b665e'], open:[`${H.step}枚目　回答受付中`,'var(--ac)'], closed:[`${H.step}枚目　締め切り済み`,'#c77d11'], reveal:['正解発表','var(--ok)'] };
+  const map = { idle:['問題を選んでください','#888'], wait:['最初のパネルを開いてください','#6b665e'], open:[`${H.step}枚目　回答受付中`,'var(--ac)'], judging:[`${H.step}枚目　締め切り（○×を確認して確定）`,'#7a4fc9'], closed:[`${H.step}枚目　判定確定済み`,'#c77d11'], reveal:['正解発表','var(--ok)'] };
   const m = map[H.phase] || map.idle; ph.textContent = m[0]; ph.style.background = m[1];
   $('hQTitle').textContent = curQ ? `第${H.qno}問　${curQ.title}` : (H.qid ? `第${H.qno}問` : '―');
   $('hQSub').textContent = H.qid ? `${H.step||0}／${H.n}枚` : '';
@@ -683,11 +703,14 @@ function renderHost(){
   $('hPts').textContent = H.qid && H.phase !== 'reveal' && nextStep <= H.n ? (H.phase === 'open' ? `いま正解で ${curPts(H.step)}点` : `次のパネルで ${curPts(nextStep)}点`) : '';
   const panels = curPanels();
   $('hTiles').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(cols(H.n||0), 4))},1fr)`;
-  $('hTiles').innerHTML = H.n ? tilesHTML(H.n, H.shown, 'tile', { pick: H.phase !== 'reveal' && !!curQ, peek: panels }) : '';
-  const canOpen = !!H.qid && H.phase !== 'reveal' && closedIdx().length > 0 && !!curQ;
+  const canOpen = !!H.qid && H.phase !== 'reveal' && H.phase !== 'open' && closedIdx().length > 0 && !!curQ;
+  $('hTiles').innerHTML = H.n ? tilesHTML(H.n, H.shown, 'tile', { pick: canOpen, peek: panels }) : '';
   $('hNext').disabled = $('hRand').disabled = !canOpen;
-  $('hClose').disabled = H.phase !== 'open';
-  $('hReveal').disabled = !H.qid || H.phase === 'reveal' || !curQ;
+  $('hNext').textContent = H.phase === 'judging' ? '確定して次を開く' : '次を開く';
+  $('hClose').disabled = !(H.phase === 'open' || H.phase === 'judging');
+  $('hClose').textContent = H.phase === 'judging' ? '判定を確定' : '締め切る';
+  $('hClose').classList.toggle('primary', H.phase === 'judging');
+  $('hReveal').disabled = !H.qid || H.phase === 'reveal' || H.phase === 'open' || !curQ;
   if(H.qid && !curQ) $('hQSub').textContent += '（この端末の問題リストにない問題です）';
   renderRank(); renderAns(); renderQList(); renderNote();
 }
@@ -702,12 +725,15 @@ function renderAns(){
   const ids = Object.keys(ans).sort((a,b) => ((ans[a].t||0) - (ans[b].t||0)));
   const total = Object.keys(names).filter(id => !(H.results||{})[id] || (H.results[id].step === H.step)).length;
   $('hAnsCnt').textContent = H.step ? `（${H.step}枚目：${ids.length}／${total}人）` : '';
-  const judged = H.last && H.last.step === H.step && H.phase !== 'open';
+  const J = H.phase === 'judging' ? H.draft : H.last;
+  const judged = J && J.step === H.step && H.phase !== 'open';
+  $('hAnsNote').textContent = H.phase === 'judging' ? 'まだ参加者には結果が出ていません。○×を直したら「判定を確定」を押してください。'
+    : '締め切ると自動で判定します。表記ゆれなどは ○／× を押して直せます。';
   $('hAnsList').innerHTML = ids.length ? ids.map(pid => {
     const a = ans[pid];
     let right;
     if(judged){
-      const v = (H.last.ok||{})[pid];
+      const v = (J.ok||{})[pid];
       right = `<span class="jb"><button class="ok${v===true?' on':''}" data-pid="${esc(pid)}" data-v="1">○</button><button class="ng${v===false?' on':''}" data-pid="${esc(pid)}" data-v="0">×</button></span>`;
     }else{
       const guess = isCorrect(a.text, curQ ? curQ.title : '', curQ ? curQ.alias : '');
@@ -717,7 +743,7 @@ function renderAns(){
   }).join('') : `<li class="muted">${H.phase === 'open' ? 'まだ回答はありません' : 'このパネルの回答はありません'}</li>`;
 }
 function renderNote(){
-  const n = (H && H.n) || 6;
+  const n = (H && H.n) || 9;
   const ex = [1,2,3].filter(k => k <= n).map(k => `${k}枚目 ${ptsFor(k, n, $('sTop').value.trim(), $('sDec').value.trim()===''?1:+$('sDec').value)}点`).join('、');
   $('sNote').textContent = `例（${n}枚の問題）：${ex}…　最低でも1点です。`;
 }
@@ -743,7 +769,7 @@ function openEdit(i){
 }
 function renderPrev(){
   const p = splitPanels($('eLyric').value);
-  $('eCount').textContent = p.length ? `パネル ${p.length}枚` : '';
+  $('eCount').textContent = p.length ? `パネル ${p.length}枚` + (p.length === 9 ? '（3×3）' : '（9枚にすると3×3できれいに並びます）') : '';
   $('ePrev').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(cols(p.length), 4))},1fr)`;
   $('ePrev').innerHTML = p.map(t => `<div class="tile open">${esc(t)}</div>`).join('');
 }
@@ -801,16 +827,17 @@ function monSounds(a, b){
   if(!a || !b || $('monStart').classList.contains('hidden') === false) return;
   if(b.phase === 'open' && (a.step !== b.step || a.qid !== b.qid)) sfx.open();
   else if(b.phase === 'reveal' && a.phase !== 'reveal') sfx.reveal();
-  else if(b.phase === 'closed' && a.phase === 'open'){
+  else if(b.phase === 'judging' && a.phase === 'open') sfx.close();
+  else if(b.phase === 'closed' && a.phase !== 'closed'){
     const hit = b.last && Object.values(b.last.ok || {}).some(Boolean);
-    hit ? sfx.hit() : sfx.close();
+    if(hit) sfx.hit();
   }
 }
 function renderMonitor(){
   if(!M) return;
   $('mNo').textContent = M.qno ? `第${M.qno}問` : '歌詞パネルクイズ';
   const st = $('mStat'), n = M.n || 0;
-  const map = { idle:['まもなく開始','#2a2830'], wait:['この曲は何？','#2a2830'], open:[`${M.step}枚目　回答受付中！`,'#2c5fd6'], closed:[`${M.step}枚目　締め切り`,'#8a5a10'], reveal:['正解発表','#1f7a45'] };
+  const map = { idle:['まもなく開始','#2a2830'], wait:['この曲は何？','#2a2830'], open:[`${M.step}枚目　回答受付中！`,'#2c5fd6'], judging:[`${M.step}枚目　締め切り　判定中…`,'#5a3a96'], closed:[`${M.step}枚目　判定`,'#8a5a10'], reveal:['正解発表','#1f7a45'] };
   const m = map[M.phase] || map.idle; st.textContent = m[0]; st.style.background = m[1];
   const pe = $('mPts');
   const showPts = M.qid && (M.phase === 'open' || M.phase === 'wait');
@@ -823,7 +850,7 @@ function renderMonitor(){
   const results = M.results || {};
   const alive = Object.keys(names).filter(id => !results[id] || results[id].step === M.step).length;
   let cnt = '', who = '';
-  if(M.phase === 'open') cnt = `回答 ${Object.keys(mAns).length}／${alive}人`;
+  if(M.phase === 'open' || M.phase === 'judging') cnt = `回答 ${Object.keys(mAns).length}／${alive}人`;
   if(M.phase === 'closed' && M.last){
     const hits = Object.keys(M.last.ok || {}).filter(id => M.last.ok[id]);
     cnt = hits.length ? `正解 ${hits.length}人！` : '正解者なし';
