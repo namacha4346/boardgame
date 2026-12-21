@@ -292,6 +292,18 @@
   #monitor .mRank .g{font-size:clamp(14px,1.8vw,30px)}
   #monitor .mRank.dense li{padding:.45vw 1vw; margin-bottom:.4vw; font-size:clamp(14px,1.7vw,28px)}
   #monitor .mRank li.more{background:none; border:0; color:#c9c2e8; justify-content:center}
+
+  /* 解説（正解発表のとき） */
+  #monitor .mNote{display:none; flex:1; min-height:0; overflow:hidden; background:rgba(13,10,42,.92); border:.15vw solid rgba(255,214,102,.45); border-radius:1vw; padding:1.4vw 2vw; color:#fff; font-size:2vw; line-height:1.45}
+  #monitor .mNote.on{display:block; animation:rise .5s cubic-bezier(.2,.9,.3,1.2)}
+  #monitor .mMain.noted .mTiles{display:none}
+  .nHead{margin:0 0 .4em; color:#ffd666; font-size:.75em; font-weight:900; letter-spacing:.25em}
+  .nl{display:flex; gap:.6em; align-items:baseline; margin:.3em 0}
+  .nn{flex:none; min-width:1.5em; height:1.5em; padding:0 .2em; border-radius:.35em; background:linear-gradient(160deg,#5b8cff,#2a4fd0); color:#fff; display:inline-grid; place-items:center; font-weight:900; font-size:.85em; transform:translateY(-.08em)}
+  .nw{flex:none; font-weight:900; color:#ffe9a8}
+  .nt{flex:1; min-width:0}
+  .pnote{background:rgba(20,14,52,.88); border:1px solid rgba(255,214,102,.45); border-radius:14px; padding:12px 14px; color:#fff; font-size:15px; line-height:1.6; text-align:left}
+  .pnote .nw{max-width:40%}
 </style>
 </head>
 <body class="pl">
@@ -345,6 +357,7 @@
     <div class="stage"><div class="tiles" id="pTiles"></div></div>
     <div class="pmsg" id="pMsg">司会の合図を待っています</div>
     <div id="pRes" class="pres hidden"></div>
+    <div id="pNote" class="pnote hidden"></div>
     <div class="desk">
       <div id="pForm" class="flip off">
         <div class="flipCard" id="pFlip">
@@ -372,6 +385,7 @@
       <div class="phase" id="hPhase">問題を選んでください</div>
       <button class="btn primary" id="hMain">次の問題を出す</button>
       <div id="hJudgeSlot"></div>
+      <div class="row hidden" id="hNoteRow" style="margin-top:8px"><button class="btn" id="hNoteT">モニターの解説を隠す</button></div>
       <div class="row" style="align-items:center; margin-bottom:8px">
         <div style="flex:2"><b id="hQTitle">―</b> <span class="muted" id="hQSub"></span></div>
         <div class="ptsNow" id="hPts" style="text-align:right"></div>
@@ -418,6 +432,9 @@
       <input type="text" id="eAlias" placeholder="例：とらんぷ">
       <label class="f">発表時に添える説明（なくてもOK）</label>
       <input type="text" id="eArtist" placeholder="例：52枚とジョーカー">
+      <label class="f">解説（正解発表のときにモニターとスマホに出ます・なくてもOK）</label>
+      <textarea id="eNote" placeholder="例：1 任天堂：昔は花札やトランプを作る会社だった"></textarea>
+      <div class="muted" style="margin-top:4px">1行に1つずつ書きます。「1 任天堂：説明」のように、番号とパネルの言葉を先に書くと、番号付きで見やすく並びます。</div>
       <label class="f">パネルに出す連想ワード（「/」か改行で区切ると1つずつのパネルになります）</label>
       <textarea id="eLyric" placeholder="例：任天堂/革命/王様/道化師/切り札/ギャンブル/手品/エース/カード"></textarea>
       <div class="muted" style="margin-top:4px">お題を連想させる言葉を並べます（年号、場所、数字、関係する人や物など）。1番から9番の順に開くので、1番に一番連想しにくいもの、9番に一番連想しやすい（決め手になる）ものを置いてください。1〜2枚目はほぼ当てられないくらい遠い連想でかまいませんが、お題とまったく関係のない言葉にはしないでください。目安は、その1枚だけを見て答えが出る人の割合が、1番で約10%、そこから1枚ごとに約10%ずつ上がって9番で約90%です。</div>
@@ -482,6 +499,7 @@
     <div class="mHead"><div class="mNo" id="mNo">連想ワードクイズ</div><div class="mStat" id="mStat">まもなく開始</div><div class="mTimer hidden" id="mTimer"></div><div class="mPts hidden" id="mPts"></div></div>
     <div class="mMain">
       <div class="mTiles" id="mTiles"></div>
+      <div class="mNote" id="mNote"></div>
       <div class="mInfo"><span class="cnt" id="mCnt"></span><span class="who" id="mWho"></span></div>
       <div class="mAns" id="mAns"></div>
       <div class="mJoin hidden" id="mJoin"><div class="jl">ROOM</div><div class="jc" id="mJoinCode"></div><div class="jq" id="mJoinQr"></div><div class="jt">スマホで読み取って参加してください</div></div>
@@ -730,11 +748,12 @@ function renderPlayer(){
   $('pTiles').innerHTML = n ? tilesHTML(n, S.shown, 'tile') : '';
   const myRes = (S.results||{})[myId];
   const form = $('pForm'), res = $('pRes'), msg = $('pMsg');
-  form.classList.add('off'); $('pInput').disabled = true; $('pSend').disabled = true; res.classList.add('hidden');
+  form.classList.add('off'); $('pNote').classList.add('hidden'); $('pInput').disabled = true; $('pSend').disabled = true; res.classList.add('hidden');
   $('pFlip').classList.remove('sent'); $('pSend').classList.remove('pending'); $('pSent').classList.remove('warn', 'ok');
   if(S.phase === 'idle' || !S.qid){ msg.textContent = '司会の合図を待っています'; return; }
   if(S.phase === 'reveal'){
     msg.textContent = S.answer ? `正解は「${S.answer.title}」` : '正解発表';
+    if(S.answer && S.answer.note){ const pn = $('pNote'); pn.innerHTML = '<div class="nHead">解説</div>' + noteHTML(S.answer.note); pn.classList.remove('hidden'); }
     if(myRes){ res.classList.remove('hidden'); res.style.background = 'var(--ok)'; res.innerHTML = `正解！ +${myRes.pts}点<small>${myRes.step}枚目で当てました</small>`; }
     return;
   }
@@ -803,12 +822,12 @@ $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComp
 // =====================================================================
 // 問題（尚紀さんが用意した6問。簡単な順に並べている）
 const SAMPLES = [
-  { title: 'トランプ', alias: 'とらんぷ', artist: '', lyric: '任天堂/革命/王様/道化師/切り札/ギャンブル/手品/エース/カード' },
-  { title: '納豆', alias: 'なっとう', artist: '', lyric: '源義家/冬/菌/わら/茨城/7月10日/大豆/ねばり/糸を引く' },
-  { title: 'カーネル・サンダース', alias: 'カーネル, カーネルサンダース', artist: '', lyric: 'ガソリンスタンド/呪い/大佐/阪神/白/人形/ひげ/とり/フライドチキン' },
-  { title: 'USJ', alias: 'ユニバ, ユニバーサル・スタジオ・ジャパン, ユニバーサルスタジオジャパン', artist: '', lyric: 'キツツキ/サメ/ゾンビ/恐竜/魔法/地球儀/ハリウッド/此花区/ミニオン' },
-  { title: 'クリスマスツリー', alias: 'ツリー', artist: '', lyric: 'ろうそく/横浜/電球/12月7日/常緑樹/オーナメント/星/サンタクロース/プレゼント' },
-  { title: '自由の女神', alias: 'じゆうのめがみ, 自由の女神像', artist: '', lyric: '鎖/さび/とげ/エッフェル塔/お台場/たいまつ/島/ニューヨーク/女神' }
+  { title: 'トランプ', alias: 'とらんぷ', artist: '', lyric: '任天堂/革命/王様/道化師/切り札/ギャンブル/手品/エース/カード', note: "1 任天堂：花札の会社だった任天堂は、1902年に日本で初めて国産のトランプを作った\n2 革命：大富豪で同じ数字を4枚出すと、カードの強さが逆になる「革命」\n3 王様：4人のキングには、ダビデ王、シャルルマーニュ、カエサル、アレクサンドロス大王というモデルがいるとされる\n4 道化師：ジョーカーは19世紀のアメリカで後から加わった\n5 切り札：英語のtrumpは「切り札」の意味。英語ではplaying cardsと呼ぶ\n6 ギャンブル：ブラックジャックやポーカーなど、カジノの定番" },
+  { title: '納豆', alias: 'なっとう', artist: '', lyric: '源義家/冬/菌/わら/茨城/7月10日/大豆/ねばり/糸を引く', note: "1 源義家：源義家の軍の煮豆が発酵したのが始まりという言い伝え\n2 冬：俳句では、納豆は冬の季語\n3 菌：納豆菌は枯草菌の仲間で、熱にとても強い\n4 わら：わらには納豆菌がいて、昔はわらに包んで発酵させていた\n5 茨城：「水戸納豆」で知られる\n6 7月10日：「なっとう」の語呂合わせで納豆の日" },
+  { title: 'カーネル・サンダース', alias: 'カーネル, カーネルサンダース', artist: '', lyric: 'ガソリンスタンド/呪い/大佐/阪神/白/人形/ひげ/とり/フライドチキン', note: "1 ガソリンスタンド：最初は、ガソリンスタンドの一角の食堂でチキンを出していた\n2 呪い：阪神の長い低迷は「カーネルの呪い」と呼ばれた\n3 大佐：「カーネル」は大佐の意味だが軍人ではなく、ケンタッキー州から贈られた名誉の称号\n4 阪神：1985年の阪神優勝で像が道頓堀川に投げ込まれ、2009年に見つかった\n5 白：白いスーツと黒いひもネクタイがトレードマーク\n6 人形：店の前に立つ等身大の人形でおなじみ" },
+  { title: 'USJ', alias: 'ユニバ, ユニバーサル・スタジオ・ジャパン, ユニバーサルスタジオジャパン', artist: '', lyric: 'キツツキ/サメ/ゾンビ/恐竜/魔法/地球儀/ハリウッド/此花区/ミニオン', note: "1 キツツキ：開業当初からの顔、ウッディー・ウッドペッカー\n2 サメ：開業時からある「ジョーズ」\n3 ゾンビ：秋の「ハロウィーン・ホラー・ナイト」では、パーク中にゾンビがあらわれる\n4 恐竜：「ジュラシック・パーク・ザ・ライド」\n5 魔法：ハリー・ポッターのエリアでは、杖を振ると窓や噴水が動く仕掛けがある\n6 地球儀：入口近くで回る大きな地球儀「ユニバーサル・グローブ」" },
+  { title: 'クリスマスツリー', alias: 'ツリー', artist: '', lyric: 'ろうそく/横浜/電球/12月7日/常緑樹/オーナメント/星/サンタクロース/プレゼント', note: "1 ろうそく：星空に感動したルターが、木にろうそくを飾ったという言い伝え\n2 横浜：日本で初めてツリーが飾られたのは横浜とされる\n3 電球：ろうそくの火事を防ぐため、エジソンの仕事仲間が電球の飾りを考えたとされる\n4 12月7日：1886年のこの日に飾られたことから「クリスマスツリーの日」\n5 常緑樹：冬でも枯れない緑は「永遠の命」の象徴\n6 オーナメント：丸い玉の飾りは、もともと木にリンゴを飾っていた名残とされる" },
+  { title: '自由の女神', alias: 'じゆうのめがみ, 自由の女神像', artist: '', lyric: '鎖/さび/とげ/エッフェル塔/お台場/たいまつ/島/ニューヨーク/女神', note: "1 鎖：足元には引きちぎられた鎖があり、自由を表している\n2 さび：表面の銅板がさびて、今の緑色になった\n3 とげ：王冠の7つのとげは、7つの大陸と7つの海を表すとされる\n4 エッフェル塔：中の骨組みを設計したのは、エッフェル塔のエッフェル\n5 お台場：1998年にフランスの像が期間限定で来日し、その後レプリカが置かれた\n6 たいまつ：今のたいまつは、1986年に取りかえた2代目" }
 ];
 let Q = LS.get('qs', null);
 if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); LS.set('sampleVer', 3); }
@@ -819,6 +838,11 @@ if(LS.get('sampleVer', 0) < 3){
   const have = new Set(Q.map(q => q.title));
   Q = Q.concat(SAMPLES.filter(x => !have.has(x.title)).map(x => ({ id: newId(), ...x })));
   LS.set('qs', Q); LS.set('sampleVer', 3);
+}
+if(LS.get('noteVer', 0) < 1){
+  const by = new Map(SAMPLES.filter(x => x.note).map(x => [x.title, x]));
+  Q.forEach(q => { const x = by.get(q.title); if(x && !q.note && q.lyric === x.lyric) q.note = x.note; });
+  LS.set('qs', Q); LS.set('noteVer', 1);
 }
 const saveQ = () => LS.set('qs', Q);
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
@@ -947,7 +971,7 @@ $('hReveal').onclick = () => guard(async () => {
   let patch = {};
   if(H.phase === 'judging') patch = confirmPatch();
   curPanels().forEach((t,i) => patch['shown/p'+i] = t);
-  patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '' }; patch.newIdx = -1;
+  patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '', note: (curQ.note || '').trim() }; patch.noteOn = true; patch.newIdx = -1;
   await saveH(patch);
 });
 function startQuestion(idx){
@@ -1007,6 +1031,9 @@ function renderHost(){
   $('hReveal').textContent = rv || !H.qid || H.phase === 'reveal' ? '答えを発表' : '答えを発表（全員正解か最後の判定後）';
   if(H.qid && !curQ) $('hQSub').textContent += '（この端末の問題リストにない問題です）';
   renderMain(canOpen, rv);
+  const hasNote = H.phase === 'reveal' && H.answer && H.answer.note;
+  $('hNoteRow').classList.toggle('hidden', !hasNote);
+  $('hNoteT').textContent = H.noteOn === false ? 'モニターに解説を出す' : 'モニターの解説を隠す（パネルに戻す）';
   renderRank(); renderAns(); renderQList(); renderNote();
 }
 // 次に押すボタンを1つだけ大きく出す（中身は下の各ボタンと同じ動き）
@@ -1030,6 +1057,19 @@ function renderMain(canOpen, rv){
   else if(card.parentNode === slot){ ansHome.parent.insertBefore(card, ansHome.next); }
 }
 const ansHome = { parent: $('hAnsCard').parentNode, next: $('hAnsCard').nextElementSibling };
+$('hNoteT').onclick = () => guard(async () => { if(H && H.phase === 'reveal') await saveH({ noteOn: H.noteOn === false }); });
+// 解説の文を行ごとに並べる（「1 言葉：説明」の形なら番号付き）
+function noteHTML(t){
+  return String(t || '').split(/\n/).map(l => {
+    l = l.replace(/^\s*[-・*]\s*/, '').trim(); if(!l) return '';
+    const m = l.match(/^(\d{1,2})[\s.．、)）]*([^：:]{1,24})[：:]\s*(.+)$/);
+    return m ? `<div class="nl"><span class="nn">${m[1]}</span><span class="nw">${esc(m[2].trim())}</span><span class="nt">${esc(m[3])}</span></div>` : `<div class="nl"><span class="nt">${esc(l)}</span></div>`;
+  }).join('');
+}
+function fitNote(el){
+  let z = 2.4; el.style.fontSize = z + 'vw';
+  while(el.scrollHeight > el.clientHeight + 1 && z > 1.1){ z -= .1; el.style.fontSize = z.toFixed(2) + 'vw'; }
+}
 $('hMain').onclick = () => { if(mainAct && !$('hMain').disabled) $(mainAct).click(); };
 function renderRank(){
   const list = ranking(H.scores, names);
@@ -1077,10 +1117,10 @@ $('qList').onclick = e => {
   if(b.dataset.edit != null) openEdit(+b.dataset.edit);
 };
 function openEdit(i){
-  editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'', shuffle:false };
+  editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'', note:'', shuffle:false };
   $('eShuffle').checked = !!q.shuffle;
   $('qEditTitle').textContent = i >= 0 ? `第${i+1}問を編集` : '問題を追加';
-  $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eLyric').value = q.lyric;
+  $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eNote').value = q.note || ''; $('eLyric').value = q.lyric;
   $('eDel').classList.toggle('hidden', i < 0); $('eErr').textContent = '';
   $('qEdit').classList.remove('hidden'); renderPrev(); $('qEdit').scrollIntoView({ behavior:'smooth' });
 }
@@ -1100,7 +1140,7 @@ $('qSamples').onclick = () => {
 };
 $('eCancel').onclick = () => $('qEdit').classList.add('hidden');
 $('eSave').onclick = () => {
-  const q = { title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), lyric: $('eLyric').value.trim(), shuffle: $('eShuffle').checked };
+  const q = { title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), note: $('eNote').value.trim(), lyric: $('eLyric').value.trim(), shuffle: $('eShuffle').checked };
   if(!q.title){ $('eErr').textContent = '正解（お題）を入れてください'; return; }
   if(splitPanels(q.lyric).length < 2){ $('eErr').textContent = 'パネルは2枚以上にしてください（「/」か改行で区切ります）'; return; }
   if(editIdx >= 0) Q[editIdx] = { ...Q[editIdx], ...q }; else Q.push({ id: newId(), ...q });
@@ -1108,12 +1148,12 @@ $('eSave').onclick = () => {
   if(H && editIdx >= 0 && Q[editIdx].id === H.qsrc){ curQ = Q[editIdx]; renderHost(); }
 };
 $('eDel').onclick = () => { if(editIdx >= 0 && confirm('この問題を削除しますか？')){ Q.splice(editIdx, 1); saveQ(); $('qEdit').classList.add('hidden'); renderQList(); } };
-$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,shuffle}) => ({title,alias,artist,lyric,shuffle:!!shuffle}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
+$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,note,shuffle}) => ({title,alias,artist,lyric,note:note||'',shuffle:!!shuffle}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
 $('ioImport').onclick = () => {
   try{
     const arr = JSON.parse($('ioText').value);
     if(!Array.isArray(arr)) throw 0;
-    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), lyric: String(x.lyric), shuffle: !!x.shuffle }));
+    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), note: String(x.note||''), lyric: String(x.lyric), shuffle: !!x.shuffle }));
     Q.push(...add); saveQ(); renderQList(); $('ioErr').textContent = `${add.length}問を読み込みました`;
   }catch(e){ $('ioErr').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください'; }
 };
@@ -1181,6 +1221,10 @@ function renderMonitor(){
   const ae = $('mAns');
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
+  const ne = $('mNote'), nt = M.phase === 'reveal' && M.answer && M.answer.note ? M.answer.note : '';
+  const non = !!nt && M.noteOn !== false;
+  ne.parentNode.classList.toggle('noted', non); ne.classList.toggle('on', non);
+  if(non){ if(ne.dataset.t !== nt){ ne.dataset.t = nt; ne.innerHTML = '<div class="nHead">解説</div>' + noteHTML(nt); } requestAnimationFrame(() => fitNote(ne)); }
   requestAnimationFrame(() => fitTiles(tl));
   const jn = $('mJoin'); jn.classList.toggle('hidden', !!M.qid);
   if(!M.qid && jn.dataset.room !== room){
