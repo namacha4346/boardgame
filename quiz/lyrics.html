@@ -359,8 +359,8 @@
       <input type="text" id="eArtist" placeholder="例：文部省唱歌">
       <label class="f">パネルに出す単語（「/」か改行で区切ると1語ずつのパネルになります）</label>
       <textarea id="eLyric" placeholder="例：父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき"></textarea>
-      <div class="muted" style="margin-top:4px">歌詞の中から手がかりになる単語を選んで並べます。文としてつながっていなくて大丈夫です。左から順に開くので、難しい単語を先に、決め手になる単語を後ろに置くのがおすすめです。</div>
-      <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px"><input type="checkbox" id="eShuffle"> 出題するたびにパネルの並びをシャッフルする</label>
+      <div class="muted" style="margin-top:4px">歌詞の中から手がかりになる単語を選んで並べます。文としてつながっていなくて大丈夫です。1番から9番の順に開くので、1番に一番連想しにくいもの、9番に一番連想しやすい（決め手になる）ものを置いてください。1〜2枚目はほぼ当てられないくらい遠い単語でかまいません。</div>
+      <label style="display:flex; gap:8px; align-items:center; margin-top:10px; font-size:14px"><input type="checkbox" id="eShuffle"> 出題するたびにパネルの並びをシャッフルする（オンにすると「連想しにくい順」は守られません）</label>
       <div class="muted" id="eCount" style="margin:6px 0"></div>
       <div class="tiles" id="ePrev"></div>
       <div class="err" id="eErr"></div>
@@ -690,12 +690,12 @@ $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComp
 // =====================================================================
 // テスト用サンプル：1929年より前に発表され、著作権の切れた唱歌・童謡だけ
 const SAMPLES = [
-  { title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: '父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき' },
-  { title: '紅葉', alias: 'もみじ, こうよう', artist: '文部省唱歌（1911年）', lyric: '夕日/錦/波/松/蔦/楓/裾模様/赤や黄色/山紅葉' },
-  { title: '朧月夜', alias: 'おぼろ月夜, おぼろづきよ', artist: '文部省唱歌（1914年）', lyric: '火影/蛙/かねの音/入り日/山の端/霞/春風/夕月/菜の花畠' },
-  { title: '浜辺の歌', alias: 'はまべのうた, 浜辺のうた, 浜べの歌', artist: '作詞 林古溪・作曲 成田為三（1918年）', lyric: '月の色/星のかげ/雲/昔/貝の色/風の音/寄する波/さまよえば/浜辺' },
-  { title: '七つの子', alias: 'ななつのこ, 7つの子', artist: '作詞 野口雨情・作曲 本居長世（1921年）', lyric: '古巣/丸い眼/いい子/山/なぜ/かわいい/子/七つ/からす' },
-  { title: 'シャボン玉', alias: 'しゃぼんだま, しゃぼん玉', artist: '作詞 野口雨情・作曲 中山晋平（1922年）', lyric: '生まれて/飛ばずに/風/すぐに/屋根/こわれて/消えた/とんだ/とばそ' }
+  { title: 'ふるさと', alias: '故郷', artist: '文部省唱歌（1914年）', lyric: '雨/夢/川/山/父母/友がき/忘れがたき/小鮒/うさぎ' },
+  { title: '紅葉', alias: 'もみじ, こうよう', artist: '文部省唱歌（1911年）', lyric: '波/夕日/松/錦/蔦/裾模様/楓/赤や黄色/山紅葉' },
+  { title: '朧月夜', alias: 'おぼろ月夜, おぼろづきよ', artist: '文部省唱歌（1914年）', lyric: '蛙/火影/かねの音/春風/夕月/山の端/入り日/霞/菜の花畠' },
+  { title: '浜辺の歌', alias: 'はまべのうた, 浜辺のうた, 浜べの歌', artist: '作詞 林古溪・作曲 成田為三（1918年）', lyric: '星のかげ/月の色/昔/雲/風の音/貝の色/寄する波/さまよえば/浜辺' },
+  { title: '七つの子', alias: 'ななつのこ, 7つの子', artist: '作詞 野口雨情・作曲 本居長世（1921年）', lyric: '山/古巣/丸い眼/いい子/子/なぜ/かわいい/七つ/からす' },
+  { title: 'シャボン玉', alias: 'しゃぼんだま, しゃぼん玉', artist: '作詞 野口雨情・作曲 中山晋平（1922年）', lyric: 'すぐに/生まれて/風/飛ばずに/消えた/こわれて/とばそ/とんだ/屋根' }
 ];
 let Q = LS.get('qs', null);
 if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); }
@@ -707,6 +707,9 @@ Q.forEach(q => {
   const nw = SAMPLES.find(x => nz(x.title) === nz(q.title)); if(nw){ q.lyric = nw.lyric; LS.set('qs', Q); }
 });
 const saveQ = () => LS.set('qs', Q);
+// 並び順を「連想しにくい→しやすい」に直す前のサンプルが残っていたら、新しい並びにする
+const OLD_ORDER = ['父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき', '夕日/錦/波/松/蔦/楓/裾模様/赤や黄色/山紅葉', '火影/蛙/かねの音/入り日/山の端/霞/春風/夕月/菜の花畠', '月の色/星のかげ/雲/昔/貝の色/風の音/寄する波/さまよえば/浜辺', '古巣/丸い眼/いい子/山/なぜ/かわいい/子/七つ/からす', '生まれて/飛ばずに/風/すぐに/屋根/こわれて/消えた/とんだ/とばそ'];
+Q.forEach(q => { if(!OLD_ORDER.includes(q.lyric)) return; const nw = SAMPLES.find(x => x.title === q.title); if(nw){ q.lyric = nw.lyric; LS.set('qs', Q); } });
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
 function curPanels(){
   if(!curQ) return [];
