@@ -107,7 +107,7 @@
   /* 上のスクリーン */
   #player .stage{background:linear-gradient(180deg,#0d0a2a,#17104a); border:3px solid #ffd666; border-radius:16px; padding:10px; box-shadow:0 0 0 4px #3a2a7a, 0 0 26px rgba(255,214,102,.35), inset 0 0 20px rgba(0,0,0,.6)}
   /* 解答台 */
-  #player .desk{margin-top:4px; position:relative}
+  .desk{margin-top:4px; position:relative}
   #player .flip{display:flex; flex-direction:column; align-items:center; gap:10px; transition:transform .25s, opacity .25s}
   #player .flip.off{opacity:.55}
   #player .flipCard{width:86%; background:#fffdf6; border-radius:8px; padding:8px 12px 12px; box-shadow:0 6px 0 #d8cfb5, 0 10px 18px rgba(0,0,0,.45); transform:rotate(-1.2deg); position:relative}
@@ -118,14 +118,14 @@
   body.pl #pInput:focus{outline:none; border-bottom-color:#f2a91c}
   #pSent{font-size:12px; color:#8a7f63; text-align:center; margin-top:6px; min-height:16px}
   #player #pSend{width:86%}
-  #player .deskTop{height:16px; margin:14px -6px 0; background:linear-gradient(180deg,#fff3c4,#e0b54a); border-radius:8px 8px 2px 2px; box-shadow:0 3px 0 #9a6f12}
-  #player .deskFront{display:flex; align-items:center; gap:10px; padding:14px 14px 16px; margin:0 4px; background:linear-gradient(180deg,#7a1838,#4a0b22); border:2px solid #ffd666; border-top:0; border-radius:0 0 14px 14px; box-shadow:inset 0 -6px 14px rgba(0,0,0,.35), 0 10px 22px rgba(0,0,0,.5)}
-  #player .plate{flex:1; min-width:0; background:linear-gradient(180deg,#ffffff,#e9e4d6); color:#1b1240; font-weight:900; font-size:22px; text-align:center; padding:8px 6px; border-radius:6px; border:2px solid #c9a646; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
-  #player .lcd{background:#0b0b0b; border:2px solid #333; border-radius:6px; padding:4px 10px; min-width:78px; text-align:right; font-family:ui-monospace,"Courier New",monospace; color:#ff8a3d; text-shadow:0 0 8px rgba(255,120,40,.85); font-size:28px; font-weight:900; letter-spacing:.05em}
-  #player .lcd small{font-size:11px; margin-left:3px; color:#ffb380}
-  #player .lamp{width:20px; height:20px; border-radius:50%; background:#3b2a40; border:2px solid #6b5a70; flex:0 0 auto}
-  #player .lamp.sent{background:radial-gradient(circle at 35% 35%,#fff6c8,#ffc928 60%,#c88a00); border-color:#ffe08a; box-shadow:0 0 12px #ffc928}
-  #player .lamp.done{background:radial-gradient(circle at 35% 35%,#d8ffe6,#3ed07a 60%,#1c7f45); border-color:#b6f0cb; box-shadow:0 0 12px #3ed07a}
+  .deskTop{height:16px; margin:14px -6px 0; background:linear-gradient(180deg,#fff3c4,#e0b54a); border-radius:8px 8px 2px 2px; box-shadow:0 3px 0 #9a6f12}
+  .deskFront{display:flex; align-items:center; gap:10px; padding:14px 14px 16px; margin:0 4px; background:linear-gradient(180deg,#7a1838,#4a0b22); border:2px solid #ffd666; border-top:0; border-radius:0 0 14px 14px; box-shadow:inset 0 -6px 14px rgba(0,0,0,.35), 0 10px 22px rgba(0,0,0,.5)}
+  .plate{flex:1; min-width:0; background:linear-gradient(180deg,#ffffff,#e9e4d6); color:#1b1240; font-weight:900; font-size:22px; text-align:center; padding:8px 6px; border-radius:6px; border:2px solid #c9a646; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+  .lcd{background:#0b0b0b; border:2px solid #333; border-radius:6px; padding:4px 10px; min-width:78px; text-align:right; font-family:ui-monospace,"Courier New",monospace; color:#ff8a3d; text-shadow:0 0 8px rgba(255,120,40,.85); font-size:28px; font-weight:900; letter-spacing:.05em}
+  .lcd small{font-size:11px; margin-left:3px; color:#ffb380}
+  .lamp{width:20px; height:20px; border-radius:50%; background:#3b2a40; border:2px solid #6b5a70; flex:0 0 auto}
+  .lamp.sent{background:radial-gradient(circle at 35% 35%,#fff6c8,#ffc928 60%,#c88a00); border-color:#ffe08a; box-shadow:0 0 12px #ffc928}
+  .lamp.done{background:radial-gradient(circle at 35% 35%,#d8ffe6,#3ed07a 60%,#1c7f45); border-color:#b6f0cb; box-shadow:0 0 12px #3ed07a}
   body.pl .tile{border-radius:12px}
   body.pl .tile.closed{background:linear-gradient(160deg,#5b8cff 0%,#2a4fd0 60%,#1d3aa8 100%); border:2px solid rgba(255,214,102,.7); box-shadow:inset 0 2px 0 rgba(255,255,255,.35), 0 3px 0 #10236b; text-shadow:0 2px 0 rgba(0,0,0,.3)}
   body.pl .tile.open{background:linear-gradient(180deg,#ffffff,#efe9ff); color:#1a1240; border:2px solid #ffd666; box-shadow:0 0 14px rgba(255,214,102,.55)}
@@ -179,14 +179,65 @@
   #monStart button{font-size:22px; padding:18px 30px; background:#f5f3ee; color:#0f0e13; font-weight:800}
   #monitor .mFs{position:absolute; right:1vw; top:1vw; opacity:.25; font-size:12px; background:#2a2830; color:#f5f3ee; padding:6px 10px; z-index:2}
   #monitor .mFs:hover{opacity:1}
+
+  /* ===== 全体：クイズ番組のスタジオ風 ===== */
+  body.pl{--bg:#120c36; --ink:#fff; --sub:#c9c2e8; --line:rgba(255,214,102,.22); --card:rgba(20,14,52,.78)}
+  html{background:#0b0820}
+  body.pl h2{color:#ffe9a8; letter-spacing:.04em}
+  body.pl textarea, body.pl input[type=number]{background:rgba(255,255,255,.07); border:1px solid rgba(255,214,102,.35); color:#fff}
+  body.pl .ptsNow{color:#ffd666}
+  body.pl .phase{border:2px solid rgba(255,214,102,.6); box-shadow:0 0 16px rgba(255,214,102,.2); text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  body.pl .code{color:#ffd666; text-shadow:0 0 14px rgba(255,214,102,.5)}
+  body.pl .link{color:#e9d9ff}
+  body.pl details summary{color:#ffe9a8}
+  body.pl .qrow.cur{background:rgba(255,214,102,.14)}
+  body.pl .alist .jb button.ok.on{background:var(--ok)}
+  body.pl .err{color:#ff8a8e}
+  .logo{text-align:center; font-weight:900; font-size:34px; line-height:1.15; letter-spacing:.06em; margin:14px 0 18px; background:linear-gradient(180deg,#fff6cf 0%,#ffd666 45%,#e89a12 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 2px 0 #7a4a00) drop-shadow(0 0 14px rgba(255,200,80,.45))}
+  .logo small{display:block; font-size:11px; letter-spacing:.42em; color:#c9c2e8; -webkit-text-fill-color:#c9c2e8; margin-bottom:4px; font-weight:800}
+  .logo.sm{font-size:20px; margin:0; text-align:left}
+  .logo.sm small{font-size:9px; letter-spacing:.3em; margin-bottom:2px}
+  /* 入口：空いている解答台 */
+  #join{display:flex; flex-direction:column; min-height:calc(100dvh - 56px); gap:12px}
+  #join .jTop{display:flex; justify-content:space-between; align-items:flex-end; gap:8px}
+  #join .jRoom{font-size:10px; letter-spacing:.3em; color:#c9c2e8; text-align:right; font-weight:800}
+  #join .jRoom b{display:block; font-size:22px; letter-spacing:.18em; color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.5)}
+  #join .jConnLine{font-size:12px; color:#c9c2e8}
+  #join .jSpot{flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:stretch; text-align:center; padding:30px 0 4px; background:radial-gradient(ellipse 55% 75% at 50% 100%, rgba(255,240,190,.28), transparent 72%), linear-gradient(180deg, transparent 0%, transparent 100%)}
+  #join .jMsg{color:#ffd666; font-weight:900; font-size:22px; text-shadow:0 0 12px rgba(255,214,102,.55)}
+  #join .jSub{color:#e9e3ff; font-size:14px; margin:6px 0 18px}
+  body.pl #nameInput{flex:1; min-width:0; background:linear-gradient(180deg,#ffffff,#e9e4d6); color:#1b1240; font-family:"Yomogi","Klee One",cursive; font-weight:700; font-size:24px; text-align:center; padding:8px 6px; border-radius:6px; border:2px solid #c9a646; box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+  body.pl #nameInput::placeholder{color:#b6ab8e}
+  body.pl #nameInput:focus{outline:none; border-color:#f2a91c; box-shadow:0 0 0 3px rgba(255,200,60,.45)}
+  #join .lcd span{opacity:.35}
+  #joinBtn{width:100%}
+  /* モニターもスタジオ風に */
+  #monitor{background:#0b0820;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.22), transparent 60%),
+      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.04) 0deg 5deg, transparent 5deg 12deg),
+      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
+      linear-gradient(180deg, #1c1250 0%, #0b0820 100%)}
+  #monitor .mNo{color:#ffd666; text-shadow:0 0 1vw rgba(255,214,102,.5)}
+  #monitor .mStat{border:.2vw solid rgba(255,214,102,.6); box-shadow:0 0 1.4vw rgba(255,214,102,.2)}
+  #monitor .mMain{background:linear-gradient(180deg,#0d0a2a,#17104a); border:.3vw solid #ffd666; box-shadow:0 0 0 .4vw #3a2a7a, 0 0 2.4vw rgba(255,214,102,.3), inset 0 0 2vw rgba(0,0,0,.6)}
+  #monitor .mTile.closed{background:linear-gradient(160deg,#5b8cff 0%,#2a4fd0 60%,#1d3aa8 100%); border:.2vw solid rgba(255,214,102,.7); box-shadow:inset 0 .2vw 0 rgba(255,255,255,.35), 0 .3vw 0 #10236b; text-shadow:0 .2vw 0 rgba(0,0,0,.3)}
+  #monitor .mTile.open{background:linear-gradient(180deg,#ffffff,#efe9ff); color:#1a1240; border:.2vw solid #ffd666; box-shadow:0 0 1.2vw rgba(255,214,102,.55)}
+  #monitor .mInfo .cnt{background:rgba(255,255,255,.08); border:.15vw solid rgba(255,214,102,.4)}
+  #monitor .mSide{background:rgba(20,14,52,.82); border:.2vw solid rgba(255,214,102,.45); box-shadow:0 0 2vw rgba(120,90,255,.2)}
+  #monitor .mSide h3{color:#ffd666; letter-spacing:.2em}
+  #monitor .mRank li{background:linear-gradient(180deg,#6a1532,#420a1f); border:.12vw solid #c9a646}
+  #monitor .mRank li.hit{background:linear-gradient(180deg,#1f6b42,#124428); border-color:#b6f0cb}
+  #monitor .mRank .r{color:#ffd666}
+  #monitor .mRank .p{color:#ff8a3d; text-shadow:0 0 .6vw rgba(255,120,40,.7); font-family:ui-monospace,"Courier New",monospace}
 </style>
 </head>
-<body>
+<body class="pl">
 <div class="wrap">
 
   <!-- ホーム -->
   <section id="home" class="hidden">
-    <h1>歌詞パネルクイズ</h1>
+    <div class="logo"><small>LYRICS PANEL QUIZ</small>歌詞パネルクイズ</div>
     <div class="card">
       <h2>司会をする</h2>
       <button class="btn primary" id="makeRoom" style="width:100%">新しい部屋を作る</button>
@@ -202,14 +253,22 @@
 
   <!-- 参加（名前入力） -->
   <section id="join" class="hidden">
-    <h1>歌詞パネルクイズ <span class="muted" id="jCode"></span></h1>
-    <div class="card">
-      <div class="muted" style="margin-bottom:8px"><span class="dot" id="jDot"></span><span id="jConn">接続中…</span></div>
-      <label class="f">名前（ニックネーム）</label>
-      <input type="text" id="nameInput" maxlength="12" placeholder="例：なおき">
-      <div style="margin-top:12px"><button class="btn primary" id="joinBtn" style="width:100%" disabled>参加する</button></div>
-      <div class="err" id="joinErr"></div>
+    <div class="jTop"><div class="logo sm"><small>LYRICS PANEL QUIZ</small>歌詞パネルクイズ</div><div class="jRoom">ROOM<b id="jCode"></b></div></div>
+    <div class="jConnLine"><span class="dot" id="jDot"></span><span id="jConn">接続中…</span></div>
+    <div class="jSpot">
+      <div class="jMsg">空いている席があります</div>
+      <div class="jSub">名札に名前を書いて、席についてください</div>
+      <div class="desk jDesk">
+        <div class="deskTop"></div>
+        <div class="deskFront">
+          <div class="lamp"></div>
+          <input type="text" id="nameInput" maxlength="12" placeholder="なまえを書く" aria-label="名前（ニックネーム）" autocomplete="off" enterkeyhint="done">
+          <div class="lcd"><span>0</span><small>pt</small></div>
+        </div>
+      </div>
     </div>
+    <button class="btn primary pbig" id="joinBtn" disabled>着席する</button>
+    <div class="err" id="joinErr"></div>
   </section>
 
   <!-- 回答者（回答者席） -->
@@ -242,7 +301,7 @@
 
   <!-- 司会 -->
   <section id="host" class="hidden">
-    <h1>司会 <span class="muted"><span class="dot" id="hDot"></span>部屋 <b id="hCode"></b></span></h1>
+    <h1>司会席 <span class="muted"><span class="dot" id="hDot"></span>部屋 <b id="hCode"></b></span></h1>
 
     <div class="card">
       <div class="phase" id="hPhase">問題を選んでください</div>
@@ -386,7 +445,7 @@ const LS = {
   set(k,v){ try{ localStorage.setItem('ly.'+k, JSON.stringify(v)); }catch(e){} },
   del(k){ try{ localStorage.removeItem('ly.'+k); }catch(e){} }
 };
-const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id === 'player' || id === 'join'); };
+const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id !== 'monitor'); };
 const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1' }; };
 const newId = () => Math.random().toString(36).slice(2,10);
 const roomPath = code => 'rooms/ly_' + code;   // 早押しボタンの部屋とは別の場所に保存する
