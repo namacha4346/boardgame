@@ -820,11 +820,15 @@ function fitTiles(tl){
   const tiles = [...tl.children]; if(!tiles.length) return;
   const h = tiles[0].clientHeight, w = tiles[0].clientWidth;
   tiles.filter(el => el.classList.contains('closed')).forEach(el => el.style.fontSize = Math.min(h * .55, w * .35) + 'px');
-  tiles.filter(el => el.classList.contains('open')).forEach(el => {
+  const open = tiles.filter(el => el.classList.contains('open'));
+  let min = Infinity;
+  open.forEach(el => {
     let fs = Math.min(h * .62, w * .3);
     el.style.fontSize = fs + 'px';
     while(fs > 12 && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)){ fs *= .92; el.style.fontSize = fs + 'px'; }
+    min = Math.min(min, fs);
   });
+  open.forEach(el => el.style.fontSize = min + 'px');   // 開いたパネルの文字の大きさをそろえる
 }
 window.addEventListener('resize', () => { if(!$('monitor').classList.contains('hidden')) fitTiles($('mTiles')); });
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
