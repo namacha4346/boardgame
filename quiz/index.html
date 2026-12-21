@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>早押しボタン</title>
+<title>早押しクイズ</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root{
@@ -136,7 +136,7 @@
 
   <!-- 初期設定（Firebase） -->
   <section id="setup" class="hidden">
-    <h1>早押しボタン　初期設定</h1>
+    <h1>早押しクイズ　初期設定</h1>
     <div class="card">
       <h2>Firebaseの設定を貼り付けてください</h2>
       <p class="muted">Firebaseの「プロジェクトの設定」→「マイアプリ」にある <code>const firebaseConfig = { … }</code> の部分を、そのまま貼り付けます。設定はこの端末に保存され、参加用リンクにも自動で入るので、参加者は何もしなくてOKです。</p>
@@ -154,7 +154,7 @@
 
   <!-- ホーム -->
   <section id="home" class="hidden">
-    <h1>早押しボタン</h1>
+    <h1>早押しクイズ</h1>
     <div class="card">
       <h2>司会をする</h2>
       <button class="btn primary" id="makeRoom" style="width:100%">新しい部屋を作る</button>
@@ -171,7 +171,7 @@
 
   <!-- 参加（チーム選択） -->
   <section id="join" class="hidden">
-    <h1>早押しボタン <span class="muted" id="jCode"></span></h1>
+    <h1>早押しクイズ <span class="muted" id="jCode"></span></h1>
     <div class="card">
       <div class="muted" style="margin-bottom:6px"><span class="dot" id="jDot"></span><span id="jConn">接続中…</span></div>
       <div style="font-weight:700">チームを選んでください</div>
