@@ -235,6 +235,14 @@
   #monStart{background:rgba(11,8,32,.92)}
   #monStart button{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 5px 0 #a86a00, 0 0 22px rgba(255,190,60,.45)}
   #monitor .mRank .p{color:#ff8a3d; text-shadow:0 0 .6vw rgba(255,120,40,.7); font-family:ui-monospace,"Courier New",monospace}
+  /* タイマー */
+  .ptimer{min-width:46px; height:46px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:900; font-size:22px; font-family:ui-monospace,"Courier New",monospace; color:#2a1700; background:radial-gradient(circle at 35% 30%,#fff6c8,#ffc928 60%,#c88a00); box-shadow:0 0 14px rgba(255,200,60,.6); border:2px solid #fff3c4}
+  .ptimer.warn{color:#fff; background:radial-gradient(circle at 35% 30%,#ffb3b3,#e5484d 60%,#8a1418); box-shadow:0 0 16px rgba(229,72,77,.8); animation:tpulse 1s infinite}
+  .ptimer.zero{animation:none}
+  @keyframes tpulse{50%{transform:scale(1.08)}}
+  #monitor .mTimer{font-size:3vw; font-weight:900; font-family:ui-monospace,"Courier New",monospace; min-width:7vw; text-align:center; padding:.4vw 1.2vw; border-radius:1vw; background:#0b0b0b; color:#ff8a3d; text-shadow:0 0 .8vw rgba(255,120,40,.85); border:.2vw solid #ffd666}
+  #monitor .mTimer.warn{color:#ff5a5f; text-shadow:0 0 1vw rgba(255,60,60,.9); animation:tpulse 1s infinite}
+  #monitor .mTimer.zero{animation:none}
 </style>
 </head>
 <body class="pl">
@@ -280,6 +288,7 @@
   <!-- 回答者（回答者席） -->
   <section id="player" class="hidden">
     <div class="ptop">
+      <span id="pTimer" class="ptimer hidden"></span>
       <span id="pQno">歌詞パネルクイズ</span>
       <span><span class="dot" id="pDot"></span><button class="btn sm" id="pChange">名前変更</button></span>
     </div>
@@ -376,8 +385,10 @@
       <div class="row">
         <div><label class="f">1枚目で当てたときの点</label><input type="number" id="sTop" min="1" placeholder="空欄＝パネルの枚数"></div>
         <div><label class="f">1枚開くごとに減る点</label><input type="number" id="sDec" min="0" value="1"></div>
+        <div><label class="f">1枚の制限時間（秒）</label><input type="number" id="sLimit" min="0" value="30"></div>
       </div>
       <div class="muted" style="margin-top:6px" id="sNote"></div>
+      <div class="muted" style="margin-top:4px">パネルを開くと制限時間のカウントが始まり、0秒で自動的に締め切ります（0にするとタイマーなし）。参加者が答えを出せるのは1枚につき1回で、出した答えはそのパネルの間は変えられません。</div>
     </div>
 
     <div class="card">
@@ -416,7 +427,7 @@
 
   <!-- モニター -->
   <section id="monitor" class="hidden">
-    <div class="mHead"><div class="mNo" id="mNo">歌詞パネルクイズ</div><div class="mStat" id="mStat">まもなく開始</div><div class="mPts hidden" id="mPts"></div></div>
+    <div class="mHead"><div class="mNo" id="mNo">歌詞パネルクイズ</div><div class="mStat" id="mStat">まもなく開始</div><div class="mTimer hidden" id="mTimer"></div><div class="mPts hidden" id="mPts"></div></div>
     <div class="mMain">
       <div class="mTiles" id="mTiles"></div>
       <div class="mInfo"><span class="cnt" id="mCnt"></span><span class="who" id="mWho"></span></div>
@@ -508,6 +519,17 @@ onValue(ref(db, '.info/connected'), s => {
   $('jConn').textContent = connected ? '接続しました' : '接続中…';
 });
 
+// サーバーの時刻に合わせる（端末の時計がずれていてもタイマーが同じになるように）
+let srvOff = 0;
+onValue(ref(db, '.info/serverTimeOffset'), s => { srvOff = s.val() || 0; });
+const nowS = () => Date.now() + srvOff;
+const limitOf = st => st && st.limit != null && st.limit !== '' ? +st.limit : 30;
+// 残り秒数（タイマーなし・受付中でないときは null）
+function remainSec(st){
+  if(!st || st.phase !== 'open' || !st.openAt || !(+st.limit > 0)) return null;
+  return Math.max(0, Math.ceil((st.openAt + st.limit * 1000 - nowS()) / 1000));
+}
+
 const myId = readHash().p
   ? (()=>{ try{ let v=sessionStorage.getItem('ly.tpid'); if(!v){ v='t'+newId(); sessionStorage.setItem('ly.tpid', v); } return v; }catch(e){ return 't'+newId(); } })()
   : (LS.get('pid', null) || (()=>{ const id = newId(); LS.set('pid', id); return id; })());
@@ -552,7 +574,8 @@ $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isC
 // =====================================================================
 // 参加者
 // =====================================================================
-let pSentStep = -1, pResKey = '';
+let pSentStep = -1, pResKey = '', pLockKey = '', pLockText = '';
+function lockForm(key, text){ pLockKey = key; pLockText = text; $('pInput').value = text; $('pInput').disabled = true; $('pSend').disabled = true; }
 function startPlayer(code){
   room = code;
   $('jCode').textContent = code;
@@ -651,14 +674,23 @@ function renderPlayer(){
   if(S.phase === 'wait'){ msg.textContent = '最初のパネルが開くのを待っています'; return; }
   if(S.phase === 'open'){
     msg.textContent = `${S.step}枚目　いま当てると ${S.pts}点`;
-    form.classList.remove('off'); $('pInput').disabled = false; $('pSend').disabled = false;
     const key = S.qid + ':' + S.step;
     if(form.dataset.key !== key){
-      form.dataset.key = key; $('pSent').textContent = ''; pSentStep = -1;
-      // 開き直したときも、このパネルで送った答えを表示する
+      form.dataset.key = key; pLockKey = ''; pLockText = ''; $('pInput').value = ''; pSentStep = -1;
+      $('pSent').textContent = '答えを出せるのは1枚につき1回です';
+      // 開き直したときも、このパネルで出した答えを表示する
       get(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`)).then(a => {
-        if(a.exists() && form.dataset.key === key){ $('pSent').textContent = `送信しました：「${a.val().text}」（締め切りまでは送り直せます）`; }
+        if(a.exists() && form.dataset.key === key){ lockForm(key, a.val().text); renderPlayer(); }
       }).catch(() => {});
+    }
+    const left = remainSec(S);
+    if(pLockKey === key){
+      form.classList.remove('off'); $('pInput').value = pLockText;
+      $('pSent').textContent = `「${pLockText}」を出しました（このパネルではもう変えられません）`;
+    } else if(left === 0){
+      $('pSent').textContent = '時間切れです。次のパネルで答えてください';
+    } else {
+      form.classList.remove('off'); $('pInput').disabled = false; $('pSend').disabled = false;
     }
     return;
   }
@@ -666,21 +698,27 @@ function renderPlayer(){
   if(S.phase === 'closed'){
     const L = S.last || {};
     const mine = L.ok && Object.prototype.hasOwnProperty.call(L.ok, myId) ? L.ok[myId] : null;
-    msg.textContent = '締め切りました。次のパネルを待っています';
+    msg.textContent = (S.step || 0) >= (S.n || 0) ? '全部のパネルが開きました。正解発表を待っています' : '締め切りました。次のパネルを待っています';
     if(mine === false){ res.classList.remove('hidden'); res.style.background = 'var(--ng)'; res.innerHTML = `残念…<small>次のパネルでもう一度答えられます</small>`; }
     else if(mine == null){ res.classList.remove('hidden'); res.style.background = '#888'; res.innerHTML = `この回は未回答<small>次のパネルで答えられます</small>`; }
   }
 }
 async function sendAnswer(){
   if(!S || S.phase !== 'open') return;
+  const key = S.qid + ':' + S.step;
+  if(pLockKey === key || remainSec(S) === 0) return;
   const text = $('pInput').value.trim().slice(0, 40); if(!text) return;
-  $('pSend').disabled = true;
+  $('pSend').disabled = true; $('pInput').disabled = true;
+  const path = `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`;
   try{
-    await set(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });
-    $('pSent').textContent = `送信しました：「${text}」（締め切りまでは送り直せます）`;
-    pSentStep = S.step; sfx.send(); $('pInput').blur();
-  }catch(e){ $('pSent').textContent = '送れませんでした。通信を確かめてもう一度押してください。'; }
-  $('pSend').disabled = false;
+    const ex = await get(ref(db, path));
+    if(ex.exists()){ lockForm(key, ex.val().text); renderPlayer(); return; }   // このパネルではもう出している
+    await set(ref(db, path), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });
+    lockForm(key, text); pSentStep = S.step; sfx.send(); $('pInput').blur(); renderPlayer();
+  }catch(e){
+    $('pSent').textContent = '送れませんでした。通信を確かめてもう一度押してください。';
+    $('pSend').disabled = false; $('pInput').disabled = false;
+  }
 }
 $('pSend').onclick = sendAnswer;
 $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); sendAnswer(); } });
@@ -737,7 +775,7 @@ function startHost(code){
     H = s.val();
     if(!H){ $('hPhase').textContent = 'この部屋は見つかりません'; return; }
     H.shown = H.shown || {}; H.scores = H.scores || {}; H.base = H.base || {}; H.results = H.results || {};
-    if($('sTop').dataset.init !== '1'){ $('sTop').value = H.top || ''; $('sDec').value = H.dec == null ? 1 : H.dec; $('sTop').dataset.init = '1'; }
+    if($('sTop').dataset.init !== '1'){ $('sTop').value = H.top || ''; $('sDec').value = H.dec == null ? 1 : H.dec; $('sLimit').value = limitOf(H); $('sTop').dataset.init = '1'; }
     curQ = Q.find(q => q.id === H.qsrc) || null;
     watchAns();
     renderHost();
@@ -773,6 +811,7 @@ function openPanel(i){ return guard(async () => {
   const step = (H.step || 0) + 1;
   patch['shown/p'+i] = panels[i];
   patch.step = step; patch.phase = 'open'; patch.newIdx = i; patch.pts = curPts(step);
+  patch.openAt = serverTimestamp(); patch.limit = limitOf(H);
   await saveH(patch);
 }); }
 function closedIdx(){ const out=[]; for(let i=0;i<(H?H.n:0);i++) if(H.shown['p'+i]==null) out.push(i); return out; }
@@ -860,11 +899,14 @@ $('hRank').onclick = e => {
   saveH(p);
 }));
 
+$('sLimit').addEventListener('change', () => { const v = Math.max(0, Math.round(+$('sLimit').value || 0)); $('sLimit').value = v; saveH({ limit: v }); });
 function renderHost(){
   if(!H || $('host').classList.contains('hidden')) return;
   const ph = $('hPhase');
   const map = { idle:['問題を選んでください','#888'], wait:['最初のパネルを開いてください','#6b665e'], open:[`${H.step}枚目　回答受付中`,'var(--ac)'], judging:[`${H.step}枚目　締め切り（○×を確認して確定）`,'#7a4fc9'], closed:[`${H.step}枚目　判定確定済み`,'#c77d11'], reveal:['正解発表','var(--ok)'] };
   const m = map[H.phase] || map.idle; ph.textContent = m[0]; ph.style.background = m[1];
+  const hl = remainSec(H); if(hl != null) ph.textContent = `${H.step}枚目　回答受付中　残り ${hl}秒`;
+  if(H.phase === 'closed' && (H.step || 0) >= (H.n || 0) && !Object.keys(H.results || {}).length) ph.textContent = `${H.n}枚目まで正解者なし（0点）。「答えを発表」→「次の問題へ」`;
   $('hQTitle').textContent = curQ ? `第${H.qno}問　${curQ.title}` : (H.qid ? `第${H.qno}問` : '―');
   $('hQSub').textContent = H.qid ? `${H.step||0}／${H.n}枚` : '';
   const nextStep = H.phase === 'open' ? H.step : (H.step||0) + 1;
@@ -1007,6 +1049,7 @@ function renderMonitor(){
   const st = $('mStat'), n = M.n || 0;
   const map = { idle:['まもなく開始','#2a2830'], wait:['この曲は何？','#2a2830'], open:[`${M.step}枚目　回答受付中！`,'#2c5fd6'], judging:[`${M.step}枚目　締め切り　判定中…`,'#5a3a96'], closed:[`${M.step}枚目　判定`,'#8a5a10'], reveal:['正解発表','#1f7a45'] };
   const m = map[M.phase] || map.idle; st.textContent = m[0]; st.style.background = m[1];
+  const ml = remainSec(M); const mt = $('mTimer'); mt.classList.toggle('hidden', ml == null); if(ml != null){ mt.textContent = ml; mt.classList.toggle('warn', ml <= 5); mt.classList.toggle('zero', ml === 0); }
   const pe = $('mPts');
   const showPts = M.qid && (M.phase === 'open' || M.phase === 'wait');
   pe.classList.toggle('hidden', !showPts); if(showPts) pe.textContent = `いま当てると ${M.pts}点`;
@@ -1065,6 +1108,35 @@ function fitTiles(tl){
   open.forEach(el => { if(el.firstElementChild) el.firstElementChild.style.fontSize = min + 'px'; });   // 開いたパネルの文字の大きさをそろえる
 }
 window.addEventListener('resize', () => { if(!$('monitor').classList.contains('hidden')) fitTiles($('mTiles')); });
+// タイマー（0.25秒ごとに残り秒数を更新し、司会の画面は0秒で自動的に締め切る）
+let autoKey = '';
+setInterval(() => {
+  if(!$('player').classList.contains('hidden') && S){
+    const left = remainSec(S), pt = $('pTimer');
+    pt.classList.toggle('hidden', left == null);
+    if(left != null){ pt.textContent = left; pt.classList.toggle('warn', left <= 5); pt.classList.toggle('zero', left === 0); }
+    if(left === 0 && !$('pSend').disabled) renderPlayer();
+  }
+  if(!$('host').classList.contains('hidden') && H){
+    const left = remainSec(H);
+    if(left != null){
+      $('hPhase').textContent = `${H.step}枚目　回答受付中　残り ${left}秒`;
+      const key = H.qid + ':' + H.step;
+      if(left === 0 && autoKey !== key){
+        guard(async () => {
+          if(!H || H.phase !== 'open' || H.qid + ':' + H.step !== key || autoKey === key) return;
+          autoKey = key;
+          await freshAns(); await saveH({ phase: 'judging', draft: { step: H.step, ok: autoJudge() } });
+        });
+      }
+    }
+  }
+  if(!$('monitor').classList.contains('hidden') && M){
+    const left = remainSec(M), mt = $('mTimer');
+    mt.classList.toggle('hidden', left == null);
+    if(left != null){ mt.textContent = left; mt.classList.toggle('warn', left <= 5); mt.classList.toggle('zero', left === 0); }
+  }
+}, 250);
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
 
 // =====================================================================
