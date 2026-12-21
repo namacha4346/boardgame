@@ -388,7 +388,7 @@
         <div><label class="f">1枚の制限時間（秒）</label><input type="number" id="sLimit" min="0" value="30"></div>
       </div>
       <div class="muted" style="margin-top:6px" id="sNote"></div>
-      <div class="muted" style="margin-top:4px">パネルを開くと制限時間のカウントが始まり、0秒で自動的に締め切ります（0にするとタイマーなし）。参加者が答えを出せるのは1枚につき1回で、出した答えはそのパネルの間は変えられません。</div>
+      <div class="muted" style="margin-top:4px">パネルを開くと制限時間のカウントが始まり、0秒で自動的に締め切ります（0にするとタイマーなし）。参加者は締め切りまで何度でも答えを出し直せて、締め切った時点の最後の答えで1枚につき1回判定します。</div>
     </div>
 
     <div class="card">
@@ -575,7 +575,7 @@ $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isC
 // 参加者
 // =====================================================================
 let pSentStep = -1, pResKey = '', pLockKey = '', pLockText = '';
-function lockForm(key, text){ pLockKey = key; pLockText = text; $('pInput').value = text; $('pInput').disabled = true; $('pSend').disabled = true; }
+function lockForm(key, text){ pLockKey = key; pLockText = text; }   // このパネルで最後に出した答えを覚えておく（締め切りまでは出し直せる）
 function startPlayer(code){
   room = code;
   $('jCode').textContent = code;
@@ -677,20 +677,18 @@ function renderPlayer(){
     const key = S.qid + ':' + S.step;
     if(form.dataset.key !== key){
       form.dataset.key = key; pLockKey = ''; pLockText = ''; $('pInput').value = ''; pSentStep = -1;
-      $('pSent').textContent = '答えを出せるのは1枚につき1回です';
+      $('pSent').textContent = '締め切りまでは何度でも出し直せます（判定は最後に出した答えで1回）';
       // 開き直したときも、このパネルで出した答えを表示する
       get(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`)).then(a => {
-        if(a.exists() && form.dataset.key === key){ lockForm(key, a.val().text); renderPlayer(); }
+        if(a.exists() && form.dataset.key === key){ lockForm(key, a.val().text); if(!$('pInput').value) $('pInput').value = a.val().text; renderPlayer(); }
       }).catch(() => {});
     }
     const left = remainSec(S);
-    if(pLockKey === key){
-      form.classList.remove('off'); $('pInput').value = pLockText;
-      $('pSent').textContent = `「${pLockText}」を出しました（このパネルではもう変えられません）`;
-    } else if(left === 0){
-      $('pSent').textContent = '時間切れです。次のパネルで答えてください';
+    if(left === 0){
+      $('pSent').textContent = pLockKey === key ? `「${pLockText}」で締め切りました。判定を待っています` : '時間切れです。次のパネルで答えてください';
     } else {
       form.classList.remove('off'); $('pInput').disabled = false; $('pSend').disabled = false;
+      if(pLockKey === key) $('pSent').textContent = `「${pLockText}」を出しました（締め切りまでは出し直せます）`;
     }
     return;
   }
@@ -706,14 +704,12 @@ function renderPlayer(){
 async function sendAnswer(){
   if(!S || S.phase !== 'open') return;
   const key = S.qid + ':' + S.step;
-  if(pLockKey === key || remainSec(S) === 0) return;
+  if(remainSec(S) === 0) return;
   const text = $('pInput').value.trim().slice(0, 40); if(!text) return;
   $('pSend').disabled = true; $('pInput').disabled = true;
   const path = `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`;
   try{
-    const ex = await get(ref(db, path));
-    if(ex.exists()){ lockForm(key, ex.val().text); renderPlayer(); return; }   // このパネルではもう出している
-    await set(ref(db, path), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });
+    await set(ref(db, path), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });   // 出し直したら上書き（最後の答えで判定）
     lockForm(key, text); pSentStep = S.step; sfx.send(); $('pInput').blur(); renderPlayer();
   }catch(e){
     $('pSent').textContent = '送れませんでした。通信を確かめてもう一度押してください。';
