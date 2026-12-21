@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
 <style>
-  :root{ --bg:#f6f4ef; --ink:#1f1d1a; --sub:#6b665e; --line:#e2ddd3; --card:#fff; --ok:#2f9e5b; --ng:#e5484d; --ac:#3e7bfa; --gold:#e8a317; }
+  :root{ --bg:#f6f4ef; --ink:#1f1d1a; --sub:#6b665e; --line:#e2ddd3; --card:#fff; --ok:#2f9e5b; --ng:#e5484d; --ac:#3e7bfa; --gold:#e8a317;
+    --st-wait:#3d3866; --st-open:#2f63e0; --st-judge:#6a43c2; --st-done:#1f7a45; --st-reveal:#26a05f; --st-ng:#d64045; }
   @media (prefers-color-scheme: dark){ :root{ --bg:#17161a; --ink:#f1efe9; --sub:#a39e94; --line:#2e2c31; --card:#211f24; } }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
   html,body{margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;}
@@ -189,7 +190,10 @@
   body.pl a{color:#ffd666}
   body.pl .btn.blue{background:linear-gradient(160deg,#5b8cff 0%,#2a4fd0 70%); color:#fff; box-shadow:0 3px 0 #10236b, 0 0 14px rgba(91,140,255,.35)}
   body.pl .btn.blue:active{transform:translateY(2px); box-shadow:0 1px 0 #10236b}
-  body.pl .phase{border:2px solid rgba(255,214,102,.6); box-shadow:0 0 16px rgba(255,214,102,.2); text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  body.pl .phase{border:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); text-shadow:0 1px 2px rgba(0,0,0,.35); border-radius:10px}
+  .phase::before{content:''; display:inline-block; width:.55em; height:.55em; border-radius:50%; background:#fff; opacity:.85; margin-right:.5em; vertical-align:.08em}
+  /* 押せないボタン：影と光沢を消して薄く（押せそうに見えないように） */
+  body.pl .btn:disabled, body.pl .btn.primary:disabled, body.pl .btn.blue:disabled{background:rgba(255,255,255,.06); color:rgba(255,255,255,.38); box-shadow:none; text-shadow:none; opacity:1; transform:none}
   body.pl .code{color:#ffd666; text-shadow:0 0 14px rgba(255,214,102,.5)}
   body.pl .link{color:#e9d9ff}
   body.pl details summary{color:#ffe9a8}
@@ -222,7 +226,7 @@
       radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
       linear-gradient(180deg, #1c1250 0%, #0b0820 100%)}
   #monitor .mNo{color:#ffd666; text-shadow:0 0 1vw rgba(255,214,102,.5)}
-  #monitor .mStat{border:.2vw solid rgba(255,214,102,.6); box-shadow:0 0 1.4vw rgba(255,214,102,.2)}
+  #monitor .mStat{border:0; box-shadow:inset 0 0 0 .12vw rgba(255,255,255,.16); text-shadow:0 .15vw .3vw rgba(0,0,0,.35)}
   #monitor .mMain{background:linear-gradient(180deg,#0d0a2a,#17104a); border:.3vw solid #ffd666; box-shadow:0 0 0 .4vw #3a2a7a, 0 0 2.4vw rgba(255,214,102,.3), inset 0 0 2vw rgba(0,0,0,.6)}
   #monitor .mTile.closed{background:linear-gradient(160deg,#5b8cff 0%,#2a4fd0 60%,#1d3aa8 100%); border:.2vw solid rgba(255,214,102,.7); box-shadow:inset 0 .2vw 0 rgba(255,255,255,.35), 0 .3vw 0 #10236b; text-shadow:0 .2vw 0 rgba(0,0,0,.3)}
   #monitor .mTile.open{background:linear-gradient(180deg,#ffffff,#efe9ff); color:#1a1240; border:.2vw solid #ffd666; box-shadow:0 0 1.2vw rgba(255,214,102,.55)}
@@ -699,7 +703,7 @@ function renderPlayer(){
     const mine = L.ok && Object.prototype.hasOwnProperty.call(L.ok, myId) ? L.ok[myId] : null;
     msg.textContent = (S.step || 0) >= (S.n || 0) ? '全部のパネルが開きました。正解発表を待っています' : '締め切りました。次のパネルを待っています';
     if(mine === false){ res.classList.remove('hidden'); res.style.background = 'var(--ng)'; res.innerHTML = `残念…<small>次のパネルでもう一度答えられます</small>`; }
-    else if(mine == null){ res.classList.remove('hidden'); res.style.background = '#888'; res.innerHTML = `この回は未回答<small>次のパネルで答えられます</small>`; }
+    else if(mine == null){ res.classList.remove('hidden'); res.style.background = 'var(--st-wait)'; res.innerHTML = `この回は未回答<small>次のパネルで答えられます</small>`; }
   }
 }
 async function sendAnswer(){
@@ -879,6 +883,7 @@ function startQuestion(idx){
   const panels = splitPanels(q.lyric);
   if(!panels.length){ alert('パネルの言葉が入っていません'); return; }
   if(H && (H.phase === 'open' || H.phase === 'judging') && !confirm('いまの問題はまだ判定を確定していません。このパネルの回答は得点にせずに次の問題へ進みますか？')) return;
+  if(H && H.phase === 'closed' && !confirm('まだ答えを発表していません。発表せずに次の問題へ進みますか？')) return;
   const base = { ...(H.scores || {}) };
   const order = panels.map((_,k) => k);
   if(q.shuffle) for(let k = order.length - 1; k > 0; k--){ const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
@@ -908,7 +913,7 @@ $('sLimit').addEventListener('change', () => { const v = Math.max(0, Math.round(
 function renderHost(){
   if(!H || $('host').classList.contains('hidden')) return;
   const ph = $('hPhase');
-  const map = { idle:['問題を選んでください','#888'], wait:['最初のパネルを開いてください','#6b665e'], open:[`${H.step}枚目　回答受付中`,'var(--ac)'], judging:[`${H.step}枚目　締め切り（○×を確認して確定）`,'#7a4fc9'], closed:[`${H.step}枚目　判定確定済み`,'#c77d11'], reveal:['正解発表','var(--ok)'] };
+  const map = { idle:['問題を選んでください','var(--st-wait)'], wait:['最初のパネルを開いてください','var(--st-wait)'], open:[`${H.step}枚目　回答受付中`,'var(--st-open)'], judging:[`${H.step}枚目　締め切り（○×を確認して確定）`,'var(--st-judge)'], closed:[`${H.step}枚目　判定確定済み`,'var(--st-done)'], reveal:['正解発表','var(--st-reveal)'] };
   const m = map[H.phase] || map.idle; ph.textContent = m[0]; ph.style.background = m[1];
   const hl = remainSec(H); if(hl != null) ph.textContent = `${H.step}枚目　回答受付中　残り ${hl}秒`;
   if(H.phase === 'closed' && (H.step || 0) >= (H.n || 0) && !Object.keys(H.results || {}).length) ph.textContent = `${H.n}枚目まで正解者なし（0点）。「答えを発表」→「次の問題へ」`;
@@ -1054,7 +1059,7 @@ function renderMonitor(){
   if(!M) return;
   $('mNo').textContent = M.qno ? `第${M.qno}問` : '歌詞パネルクイズ';
   const st = $('mStat'), n = M.n || 0;
-  const map = { idle:['まもなく開始','#2a2830'], wait:['この曲は何？','#2a2830'], open:[`${M.step}枚目　回答受付中！`,'#2c5fd6'], judging:[`${M.step}枚目　締め切り　判定中…`,'#5a3a96'], closed:[`${M.step}枚目　判定`,'#8a5a10'], reveal:['正解発表','#1f7a45'] };
+  const map = { idle:['まもなく開始','var(--st-wait)'], wait:['この曲は何？','var(--st-wait)'], open:[`${M.step}枚目　回答受付中！`,'var(--st-open)'], judging:[`${M.step}枚目　締め切り　判定中…`,'var(--st-judge)'], closed:[`${M.step}枚目　判定`, (M.last && Object.values(M.last.ok || {}).some(Boolean)) ? 'var(--st-done)' : 'var(--st-wait)'], reveal:['正解発表','var(--st-reveal)'] };
   const m = map[M.phase] || map.idle; st.textContent = m[0]; st.style.background = m[1];
   const ml = remainSec(M); const mt = $('mTimer'); mt.classList.toggle('hidden', ml == null); if(ml != null){ mt.textContent = ml; mt.classList.toggle('warn', ml <= 5); mt.classList.toggle('zero', ml === 0); }
   const pe = $('mPts');

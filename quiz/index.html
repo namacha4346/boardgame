@@ -9,6 +9,7 @@
   :root{
     --bg:#f6f4ef; --ink:#1f1d1a; --sub:#6b665e; --line:#e2ddd3; --card:#fff;
     --t0:#e5484d; --t1:#3e7bfa; --t2:#2f9e5b; --t3:#e8a317;
+    --st-wait:#3d3866; --st-open:#2f63e0; --st-judge:#6a43c2; --st-done:#1f7a45; --st-reveal:#26a05f; --st-ng:#d64045;
   }
   @media (prefers-color-scheme: dark){
     :root{ --bg:#17161a; --ink:#f1efe9; --sub:#a39e94; --line:#2e2c31; --card:#211f24; }
@@ -129,9 +130,75 @@
   #monStart button{font-size:22px; padding:18px 30px; background:#f5f3ee; color:#0f0e13; font-weight:800}
   #monitor .mFs{position:absolute; right:1vw; top:1vw; opacity:.25; font-size:12px; background:#2a2830; color:#f5f3ee; padding:6px 10px}
   #monitor .mFs:hover{opacity:1}
+
+  /* ===== 全体：クイズ番組のスタジオ風（歌詞パネル・連想ワードとそろえる） ===== */
+  html{background:#0b0820}
+  body.pl{--bg:#120c36; --ink:#fff; --sub:#c9c2e8; --line:rgba(255,214,102,.22); --card:rgba(20,14,52,.78);
+    background:#0b0820; color:#fff; min-height:100dvh;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.28), transparent 60%),
+      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.055) 0deg 5deg, transparent 5deg 12deg),
+      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
+      linear-gradient(180deg, #1c1250 0%, #0b0820 100%);
+    background-attachment:fixed}
+  body.pl .wrap{max-width:620px}
+  body.pl .muted{color:#c9c2e8}
+  body.pl h1{color:#ffd666; text-shadow:0 0 12px rgba(255,214,102,.45)}
+  body.pl h1 .muted{text-shadow:none}
+  body.pl h2{color:#ffe9a8; letter-spacing:.04em}
+  body.pl .card{background:rgba(20,14,52,.78); border:1px solid rgba(255,214,102,.35); box-shadow:0 0 24px rgba(120,90,255,.18)}
+  body.pl input[type=text], body.pl textarea{background:rgba(255,255,255,.08); color:#fff; border:2px solid rgba(255,214,102,.55)}
+  body.pl input[type=text]::placeholder, body.pl textarea::placeholder{color:rgba(255,255,255,.45)}
+  body.pl .btn{background:rgba(255,255,255,.12); color:#fff}
+  body.pl .btn.primary{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 4px 0 #a86a00, 0 0 18px rgba(255,190,60,.45); text-shadow:0 1px 0 rgba(255,255,255,.4)}
+  body.pl .btn.primary:active{transform:translateY(3px); box-shadow:0 1px 0 #a86a00}
+  body.pl .judge .ok{background:var(--st-done); color:#fff}
+  body.pl .judge .ng{background:var(--st-ng); color:#fff}
+  /* 押せないボタン：影と光沢を消して薄く（押せそうに見えないように） */
+  body.pl .btn:disabled, body.pl .btn.primary:disabled, body.pl .judge .ok:disabled, body.pl .judge .ng:disabled{background:rgba(255,255,255,.06); color:rgba(255,255,255,.38); box-shadow:none; text-shadow:none; opacity:1; transform:none}
+  body.pl a{color:#ffd666}
+  body.pl .code{color:#ffd666; text-shadow:0 0 14px rgba(255,214,102,.5)}
+  body.pl .link{color:#e9d9ff}
+  body.pl details summary{color:#ffe9a8}
+  body.pl .err{color:#ff8a8e}
+  body.pl .qrow.cur{background:rgba(255,214,102,.14)}
+  body.pl .qrow button, body.pl .sc button, body.pl .seg button{background:rgba(255,255,255,.12); color:#fff}
+  body.pl .seg button.on{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700}
+  body.pl .curq{background:rgba(255,255,255,.06); border:1px solid rgba(255,214,102,.2)}
+  body.pl .teamPick{box-shadow:inset 0 2px 0 rgba(255,255,255,.3), 0 3px 0 rgba(0,0,0,.35)}
+  body.pl .teamPick.sel{border-color:#ffd666; box-shadow:0 0 0 3px rgba(255,214,102,.35), 0 0 16px rgba(255,214,102,.45)}
+  body.pl .msg{color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.5)}
+  body.pl #bigBtn{border:4px solid rgba(255,214,102,.8); box-shadow:0 10px 0 rgba(0,0,0,.45), 0 0 30px rgba(255,214,102,.3); text-shadow:0 2px 0 rgba(0,0,0,.3)}
+  body.pl .chip{box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  /* 状態の帯：平らな帯＋左のランプ（ボタンに見えないように） */
+  body.pl .bigstate{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); text-shadow:0 1px 2px rgba(0,0,0,.35); border-radius:10px}
+  .bigstate::before{content:''; display:inline-block; width:.55em; height:.55em; border-radius:50%; background:#fff; opacity:.85; margin-right:.5em; vertical-align:.08em}
+  .logo{text-align:center; font-weight:900; font-size:34px; line-height:1.15; letter-spacing:.06em; margin:14px 0 18px; background:linear-gradient(180deg,#fff6cf 0%,#ffd666 45%,#e89a12 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 2px 0 #7a4a00) drop-shadow(0 0 14px rgba(255,200,80,.45))}
+  .logo small{display:block; font-size:11px; letter-spacing:.42em; color:#c9c2e8; -webkit-text-fill-color:#c9c2e8; margin-bottom:4px; font-weight:800}
+  /* モニターもスタジオ風に */
+  #monitor{background:#0b0820;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.22), transparent 60%),
+      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.04) 0deg 5deg, transparent 5deg 12deg),
+      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
+      linear-gradient(180deg, #1c1250 0%, #0b0820 100%)}
+  #monitor .mNo{color:#ffd666; text-shadow:0 0 1vw rgba(255,214,102,.5)}
+  #monitor .mStat{box-shadow:inset 0 0 0 .12vw rgba(255,255,255,.16); text-shadow:0 .15vw .3vw rgba(0,0,0,.35)}
+  #monitor .mQ{background:linear-gradient(180deg,#0d0a2a,#17104a); border:.3vw solid #ffd666; box-shadow:0 0 0 .4vw #3a2a7a, 0 0 2.4vw rgba(255,214,102,.3), inset 0 0 2vw rgba(0,0,0,.6)}
+  #monitor .mAns{background:#e8a317; color:#0f0e13}
+  #monitor .mAns small{color:#5a4310}
+  #monitor .mSide{background:rgba(20,14,52,.82); border:.2vw solid rgba(255,214,102,.45); box-shadow:0 0 2vw rgba(120,90,255,.2)}
+  #monitor .mSide h3{color:#ffd666; letter-spacing:.2em}
+  #monitor .mOrd li{background:linear-gradient(180deg,#2a2160,#1a1448); border:.12vw solid rgba(255,214,102,.45)}
+  #monitor .mOrd li.ans{outline:.3vw solid #ffd666}
+  #monitor .mOrd .rk{color:#ffd666}
+  #monitor .mOrd .nm small, #monitor .mOrd .df{color:#c9c2e8}
+  #monitor .mScores div{border:.15vw solid rgba(255,255,255,.35); box-shadow:inset 0 .2vw 0 rgba(255,255,255,.25)}
+  #monStart{background:rgba(11,8,32,.92)}
+  #monStart button{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 5px 0 #a86a00, 0 0 22px rgba(255,190,60,.45)}
 </style>
 </head>
-<body>
+<body class="pl">
 <div class="wrap">
 
   <!-- 初期設定（Firebase） -->
@@ -154,7 +221,7 @@
 
   <!-- ホーム -->
   <section id="home" class="hidden">
-    <h1>早押しクイズ</h1>
+    <div class="logo"><small>BUZZER QUIZ</small>早押しクイズ</div>
     <div class="card">
       <h2>司会をする</h2>
       <button class="btn primary" id="makeRoom" style="width:100%">新しい部屋を作る</button>
@@ -217,7 +284,7 @@
 
   <!-- 司会 -->
   <section id="host" class="hidden">
-    <h1>司会画面 <span class="muted" style="font-weight:400">部屋 <b id="hCode"></b>　第<span id="hRound">0</span>問　<span class="dot" id="hDot"></span></span></h1>
+    <h1>司会席 <span class="muted" style="font-weight:400">部屋 <b id="hCode"></b>　第<span id="hRound">0</span>問　<span class="dot" id="hDot"></span></span></h1>
     <div class="bigstate" id="hState">待機中</div>
     <div class="row" style="margin-bottom:12px">
       <button class="btn primary" id="hNext">次の問題（受付開始）</button>
@@ -578,7 +645,7 @@ function renderPlayer(){
     const ans = S.answerer ? order.find(o=>o.pid===S.answerer) : null;
     const teamIn = order.some(o=>o.team===me.team);
     if(S.phase==='idle'){ msg='司会の合図を待っています'; label='待機'; }
-    else if(S.phase==='closed'){ msg = S.result ? ((S.teams[S.result]?.name||'')+' 正解！') : 'この問題は締め切りました'; label='—'; }
+    else if(S.phase==='closed'){ msg = S.result!=null ? ((S.teams[S.result]?.name||'')+' 正解！') : 'この問題は締め切りました'; label='—'; }
     else if(locked.includes(me.team)){ msg='お手つき。この問題はもう押せません'; label='×'; }
     else if(ans && ans.pid===myId){ msg='あなたが回答者です！答えてください'; btn.classList.add('first'); label='回答！'; }
     else if(ans && ans.team===me.team){ msg='チームの '+ans.name+' さんが回答中'; label='回答中'; }
@@ -773,11 +840,11 @@ function renderHost(){
   renderTest();
   $('hRound').textContent = H.round;
   const st=$('hState'); const a = H.order.find(o=>o.pid===H.answerer);
-  if(H.phase==='idle'){ st.textContent='待機中'; st.style.background='#888'; }
+  if(H.phase==='idle'){ st.textContent='待機中'; st.style.background='var(--st-wait)'; }
   else if(H.phase==='open' && a){ st.textContent = H.teams[a.team].name+'（'+a.name+'）'; st.style.background=COLORS[a.team]; }
-  else if(H.phase==='open' && H.order.length){ st.textContent='判定中…'; st.style.background='#3a3733'; }
-  else if(H.phase==='open'){ st.textContent = H.locked.length ? '受付中（お手つき以外）' : '受付中！'; st.style.background='#3a3733'; }
-  else if(H.phase==='closed'){ if(H.result!=null){ st.textContent=H.teams[H.result].name+' 正解！'; st.style.background=COLORS[H.result]; } else { st.textContent='締め切り'; st.style.background='#888'; } }
+  else if(H.phase==='open' && H.order.length){ st.textContent='判定中…'; st.style.background='var(--st-judge)'; }
+  else if(H.phase==='open'){ st.textContent = H.locked.length ? '受付中（お手つき以外）' : '受付中！'; st.style.background='var(--st-open)'; }
+  else if(H.phase==='closed'){ if(H.result!=null){ st.textContent=H.teams[H.result].name+' 正解！'; st.style.background='var(--st-reveal)'; } else { st.textContent='締め切り'; st.style.background='var(--st-wait)'; } }
 
   const ol=$('hOrder'); ol.innerHTML='';
   if(!H.order.length){ const li=document.createElement('li'); li.className='muted'; li.textContent = H.phase==='open'?'押されるのを待っています…':'まだ誰も押していません'; ol.appendChild(li); }
@@ -1044,12 +1111,12 @@ function renderMonitor(){
 function monStatus(){
   const st=$('mStat'); if(!M){ st.textContent='まもなく開始'; return; }
   const a=(M.order||[]).find(o=>o.pid===M.answerer);
-  let txt='まもなく開始', bg='#2a2830';
-  if(Date.now() < mNgUntil){ txt='不正解…'; bg='#e5484d'; }
+  let txt='まもなく開始', bg='var(--st-wait)';
+  if(Date.now() < mNgUntil){ txt='不正解…'; bg='var(--st-ng)'; }
   else if(M.phase==='open' && a){ txt=(M.teams[a.team]?.name||'')+'　'+a.name+' さん　回答中'; bg=COLORS[a.team]; }
-  else if(M.phase==='open' && (M.order||[]).some(o=>!(M.judged||{})[o.pid] && !(M.locked||[]).includes(o.team))){ txt='判定中…'; }
-  else if(M.phase==='open'){ txt = (M.locked||[]).length ? '受付中（お手つき以外）' : '受付中'; }
-  else if(M.phase==='closed'){ if(M.result!=null){ txt=(M.teams[M.result]?.name||'')+'　正解！'; bg=COLORS[M.result]; } else txt='締め切り'; }
+  else if(M.phase==='open' && (M.order||[]).some(o=>!(M.judged||{})[o.pid] && !(M.locked||[]).includes(o.team))){ txt='判定中…'; bg='var(--st-judge)'; }
+  else if(M.phase==='open'){ txt = (M.locked||[]).length ? '受付中（お手つき以外）' : '受付中'; bg='var(--st-open)'; }
+  else if(M.phase==='closed'){ if(M.result!=null){ txt=(M.teams[M.result]?.name||'')+'　正解！'; bg='var(--st-reveal)'; } else txt='締め切り'; }
   if(st.textContent!==txt) st.textContent=txt;
   st.style.background=bg;
 }
