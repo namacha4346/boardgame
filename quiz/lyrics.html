@@ -92,18 +92,19 @@
   #monitor .mStat{flex:1; font-size:2.4vw; font-weight:800; padding:.6vw 1.4vw; border-radius:1vw; background:#2a2830; text-align:center; transition:background .2s}
   #monitor .mPts{font-size:2.4vw; font-weight:900; padding:.6vw 1.4vw; border-radius:1vw; background:var(--gold); color:#0f0e13; white-space:nowrap}
   #monitor .mMain{background:#1b1a21; border-radius:1.4vw; padding:2vw; display:flex; flex-direction:column; gap:1.4vw; min-height:0; position:relative; overflow:hidden}
-  #monitor .mTiles{flex:1; display:grid; gap:1.2vw; align-content:center}
-  #monitor .mTile{border-radius:1.2vw; display:flex; align-items:center; justify-content:center; text-align:center; padding:1vw; font-weight:900; line-height:1.3; word-break:break-all; min-height:9vh; perspective:800px}
-  #monitor .mTile.closed{background:linear-gradient(160deg,#4d86ff,#2c5fd6); color:#fff; font-size:5vw; box-shadow:inset 0 -.5vw 0 rgba(0,0,0,.25)}
+  #monitor .mTiles{flex:1; min-height:0; display:grid; gap:1.2vw; grid-auto-rows:1fr}
+  #monitor .mTile{border-radius:1.2vw; display:flex; align-items:center; justify-content:center; text-align:center; padding:.8vw 1vw; font-weight:900; line-height:1.25; word-break:break-all; min-height:0; overflow:hidden}
+  #monitor .mTile.closed{background:linear-gradient(160deg,#4d86ff,#2c5fd6); color:#fff; box-shadow:inset 0 -.5vw 0 rgba(0,0,0,.25)}
   #monitor .mTile.open{background:#f5f3ee; color:#0f0e13; animation:flip .5s ease-out}
   #monitor .mTile.new{outline:.4vw solid var(--gold)}
   @keyframes flip{from{transform:rotateX(90deg)} to{transform:none}}
   #monitor .mInfo{display:flex; gap:1.2vw; align-items:center; font-size:2vw; font-weight:800; min-height:4vw}
   #monitor .mInfo .cnt{background:#2a2830; border-radius:1vw; padding:.6vw 1.2vw}
   #monitor .mInfo .who{flex:1; color:#9fe0b6; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
-  #monitor .mAns{position:absolute; left:2vw; right:2vw; bottom:2vw; background:#f5f3ee; color:#0f0e13; border-radius:1.2vw; padding:1.4vw 2vw; font-size:min(4.4vw,8vh); font-weight:900; text-align:center; transform:translateY(160%); transition:transform .5s cubic-bezier(.2,.9,.3,1.2)}
-  #monitor .mAns.on{transform:none}
-  #monitor .mAns small{display:block; font-size:.42em; font-weight:700; color:#6b665e}
+  #monitor .mAns{display:none; background:var(--gold); color:#0f0e13; border-radius:1.2vw; padding:1.2vw 2vw; font-size:min(4.4vw,8vh); font-weight:900; text-align:center; line-height:1.25}
+  #monitor .mAns.on{display:block; animation:rise .5s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes rise{from{transform:translateY(40%); opacity:0}}
+  #monitor .mAns small{display:block; font-size:.42em; font-weight:700; color:#5a4310}
   #monitor .mSide{background:#1b1a21; border-radius:1.4vw; padding:1.6vw; overflow:hidden}
   #monitor .mSide h3{margin:0 0 1vw; font-size:1.6vw; color:#a39e94; font-weight:700}
   #monitor .mRank{list-style:none; margin:0; padding:0}
@@ -407,7 +408,7 @@ $('makeRoom').onclick = async () => {
   startHost(code);
 };
 $('joinCode').onclick = () => { const c = $('codeInput').value.trim().toUpperCase(); if(c.length === 4) location.hash = 'c=' + c; };
-$('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter') $('joinCode').click(); });
+$('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing) $('joinCode').click(); });
 
 // =====================================================================
 // 参加者
@@ -435,7 +436,7 @@ function startPlayer(code){
   }).catch(() => show('join'));
 }
 $('nameInput').addEventListener('input', () => { $('joinBtn').disabled = !$('nameInput').value.trim(); });
-$('nameInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !$('joinBtn').disabled) $('joinBtn').click(); });
+$('nameInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && $('nameInput').value.trim()) $('joinBtn').click(); });
 $('joinBtn').onclick = async () => {
   const name = $('nameInput').value.trim().slice(0, 12); if(!name) return;
   LS.set('name', name);
@@ -483,7 +484,13 @@ function renderPlayer(){
     msg.textContent = `${S.step}枚目　いま当てると ${S.pts}点`;
     form.classList.remove('hidden');
     const key = S.qid + ':' + S.step;
-    if(form.dataset.key !== key){ form.dataset.key = key; $('pSent').textContent = ''; pSentStep = -1; }
+    if(form.dataset.key !== key){
+      form.dataset.key = key; $('pSent').textContent = ''; pSentStep = -1;
+      // 開き直したときも、このパネルで送った答えを表示する
+      get(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`)).then(a => {
+        if(a.exists() && form.dataset.key === key){ $('pSent').textContent = `送信しました：「${a.val().text}」（締め切りまでは送り直せます）`; }
+      }).catch(() => {});
+    }
     return;
   }
   if(S.phase === 'closed'){
@@ -506,7 +513,7 @@ async function sendAnswer(){
   $('pSend').disabled = false;
 }
 $('pSend').onclick = sendAnswer;
-$('pInput').addEventListener('keydown', e => { if(e.key === 'Enter') sendAnswer(); });
+$('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); sendAnswer(); } });
 
 // =====================================================================
 // 司会
@@ -557,18 +564,24 @@ function watchAns(){
 }
 function curPts(step){ return ptsFor(step, H.n, H.top, H.dec); }
 
+// 判定の直前に、そのパネルの回答を取り直す（画面を開き直した直後でも取りこぼさないように）
+async function freshAns(){
+  try{ const s = await get(ref(db, `${roomPath(room)}/ans/${H.qid}/s${H.step}`)); ans = s.val() || {}; }catch(e){}
+}
+let busy = false;
+async function guard(fn){ if(busy) return; busy = true; try{ await fn(); } finally { busy = false; } }
 // パネルを開く（受付中なら先に締め切る）
-async function openPanel(i){
+function openPanel(i){ return guard(async () => {
   if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
   const panels = splitPanels(curQ.lyric);
   if(i == null || H.shown['p'+i] != null) return;
   const patch = {};
-  if(H.phase === 'open') Object.assign(patch, judgePatch());
+  if(H.phase === 'open'){ await freshAns(); Object.assign(patch, judgePatch()); }
   const step = (H.step || 0) + 1;
   patch['shown/p'+i] = panels[i];
   patch.step = step; patch.phase = 'open'; patch.newIdx = i; patch.pts = curPts(step);
   await saveH(patch);
-}
+}); }
 function closedIdx(){ const out=[]; for(let i=0;i<(H?H.n:0);i++) if(H.shown['p'+i]==null) out.push(i); return out; }
 $('hNext').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[0]); };
 $('hRand').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[Math.floor(Math.random()*c.length)]); };
@@ -594,7 +607,7 @@ function resultsPatch(ok, step){
   Object.keys(results).forEach(pid => { scores[pid] = (scores[pid] || 0) + results[pid].pts; });
   return { results, scores, last: { step, ok }, phase: 'closed' };
 }
-$('hClose').onclick = () => { if(H && H.phase === 'open'){ saveH(judgePatch()); } };
+$('hClose').onclick = () => guard(async () => { if(H && H.phase === 'open'){ await freshAns(); await saveH(judgePatch()); } });
 function setJudge(pid, val){
   if(!H || H.phase === 'open' || !H.last || H.last.step !== H.step) return;
   const ok = { ...(H.last.ok || {}) }; ok[pid] = val;
@@ -603,13 +616,14 @@ function setJudge(pid, val){
   saveH(p);
 }
 $('hAnsList').onclick = e => { const b = e.target.closest('button[data-pid]'); if(b) setJudge(b.dataset.pid, b.dataset.v === '1'); };
-$('hReveal').onclick = () => {
-  if(!H || !H.qid || !curQ) return;
-  const patch = H.phase === 'open' ? judgePatch() : {};
+$('hReveal').onclick = () => guard(async () => {
+  if(!H || !H.qid || !curQ || H.phase === 'reveal') return;
+  let patch = {};
+  if(H.phase === 'open'){ await freshAns(); patch = judgePatch(); }
   splitPanels(curQ.lyric).forEach((t,i) => patch['shown/p'+i] = t);
   patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '' }; patch.newIdx = -1;
-  saveH(patch);
-};
+  await saveH(patch);
+});
 function startQuestion(idx){
   const q = Q[idx]; if(!q) return;
   const panels = splitPanels(q.lyric);
@@ -777,10 +791,7 @@ function renderMonitor(){
   const c = cols(n), rows = Math.ceil(n / Math.max(1,c));
   const tl = $('mTiles'); tl.style.gridTemplateColumns = `repeat(${Math.max(1,c)},1fr)`;
   const shown = M.shown || {};
-  const maxLen = Math.max(4, ...Object.values(shown).map(t => [...t].length));
-  const fs = Math.min(64 / Math.max(1, c) / maxLen * 1.8, 34 / Math.max(1, rows) / 2.6, 5.2);   // 2行まで折り返す前提
   tl.innerHTML = n ? tilesHTML(n, shown, 'mTile', { newIdx: M.phase === 'open' ? M.newIdx : -1 }) : '';
-  tl.querySelectorAll('.mTile.open').forEach(el => el.style.fontSize = Math.max(1.6, fs) + 'vw');
   // 回答数・正解者
   const results = M.results || {};
   const alive = Object.keys(names).filter(id => !results[id] || results[id].step === M.step).length;
@@ -797,12 +808,25 @@ function renderMonitor(){
   const ae = $('mAns');
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
+  requestAnimationFrame(() => fitTiles(tl));
   const list = ranking(M.scores, names).slice(0, 12);
   $('mRank').innerHTML = list.map(x => {
     const r = results[x.id];
     return `<li class="${r && (M.phase==='reveal' || (M.last && M.last.step===r.step && M.phase==='closed')) ? 'hit':''}"><span class="r">${x.rank}</span><span class="n">${esc(x.name)}</span>${r && M.phase==='reveal' ? `<span class="g">+${r.pts}</span>` : ''}<span class="p">${x.pts}</span></li>`;
   }).join('');
 }
+// パネルの文字を枠に収まる一番大きいサイズにする（閉じたパネルの番号もそろえる）
+function fitTiles(tl){
+  const tiles = [...tl.children]; if(!tiles.length) return;
+  const h = tiles[0].clientHeight, w = tiles[0].clientWidth;
+  tiles.filter(el => el.classList.contains('closed')).forEach(el => el.style.fontSize = Math.min(h * .55, w * .35) + 'px');
+  tiles.filter(el => el.classList.contains('open')).forEach(el => {
+    let fs = Math.min(h * .62, w * .3);
+    el.style.fontSize = fs + 'px';
+    while(fs > 12 && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)){ fs *= .92; el.style.fontSize = fs + 'px'; }
+  });
+}
+window.addEventListener('resize', () => { if(!$('monitor').classList.contains('hidden')) fitTiles($('mTiles')); });
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
 
 // =====================================================================
