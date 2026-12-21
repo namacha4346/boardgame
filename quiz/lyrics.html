@@ -96,6 +96,7 @@
   #monitor .mTile{border-radius:1.2vw; display:flex; align-items:center; justify-content:center; text-align:center; padding:.8vw 1vw; font-weight:900; line-height:1.25; word-break:break-all; min-height:0; overflow:hidden}
   #monitor .mTile.closed{background:linear-gradient(160deg,#4d86ff,#2c5fd6); color:#fff; box-shadow:inset 0 -.5vw 0 rgba(0,0,0,.25)}
   #monitor .mTile.open{background:#f5f3ee; color:#0f0e13; animation:flip .5s ease-out}
+  #monitor .mTile span{display:inline-block; max-width:none}
   #monitor .mTile.new{outline:.4vw solid var(--gold)}
   @keyframes flip{from{transform:rotateX(90deg)} to{transform:none}}
   #monitor .mInfo{display:flex; gap:1.2vw; align-items:center; font-size:2vw; font-weight:800; min-height:4vw}
@@ -449,7 +450,7 @@ function tilesHTML(n, shown, cls, opts={}){
   let h = '';
   for(let i=0;i<n;i++){
     const t = shown && shown['p'+i];
-    if(t != null) h += `<div class="${cls} open${opts.newIdx===i?' new':''}">${esc(t)}</div>`;
+    if(t != null) h += `<div class="${cls} open${opts.newIdx===i?' new':''}"><span>${esc(t)}</span></div>`;
     else h += `<div class="${cls} closed${opts.pick?' pick':''}" data-i="${i}">${i+1}${opts.peek && opts.peek[i]!=null ? `<span class="peek">${esc(opts.peek[i])}</span>` : ''}</div>`;
   }
   return h;
@@ -819,24 +820,28 @@ function renderMonitor(){
 function fitTiles(tl){
   const tiles = [...tl.children]; if(!tiles.length) return;
   const h = tiles[0].clientHeight, w = tiles[0].clientWidth;
+  const iw = w * .88, ih = h * .8;   // 余白を除いた中身の広さ
   tiles.filter(el => el.classList.contains('closed')).forEach(el => el.style.fontSize = Math.min(h * .55, w * .35) + 'px');
   const open = tiles.filter(el => el.classList.contains('open'));
   let min = Infinity;
-  const over = el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
   open.forEach(el => {
-    // まず1行で収まる大きさを探し、小さくなりすぎるときだけ折り返す
-    el.style.whiteSpace = 'nowrap';
-    let fs = Math.min(h * .6, w * .3);
-    el.style.fontSize = fs + 'px';
-    while(fs > 12 && over(el)){ fs *= .93; el.style.fontSize = fs + 'px'; }
-    const one = fs;
-    el.style.whiteSpace = 'normal';
-    let two = Math.min(h * .45, w * .3); el.style.fontSize = two + 'px';
-    while(two > 12 && over(el)){ two *= .93; el.style.fontSize = two + 'px'; }
-    if(one >= two * .75){ fs = one; el.style.whiteSpace = 'nowrap'; } else fs = two;   // 1行で十分大きければ1行にする
+    const sp = el.firstElementChild; if(!sp) return;
+    const cap = Math.min(h * .5, w * .3);
+    // 1行のときの大きさ（100pxで測って比例で縮める）
+    sp.style.whiteSpace = 'nowrap'; sp.style.fontSize = '100px';
+    const r = { width: sp.offsetWidth, height: sp.offsetHeight };   // 回転中でも正しく測れるように offset で測る
+    const one = Math.min(cap, 100 * iw / Math.max(1, r.width), 100 * ih / Math.max(1, r.height));
+    let fs = one;
+    if(one < cap * .6){
+      // 1行だと小さすぎるときは折り返して大きくする
+      sp.style.whiteSpace = 'normal'; fs = cap; sp.style.fontSize = fs + 'px';
+      while(fs > 12){ const q = { width: sp.offsetWidth, height: sp.offsetHeight }; if(q.width <= iw + 1 && q.height <= ih + 1) break; fs *= .93; sp.style.fontSize = fs + 'px'; }
+      if(fs < one){ fs = one; sp.style.whiteSpace = 'nowrap'; }
+    }
+    sp.style.fontSize = fs + 'px';
     min = Math.min(min, fs);
   });
-  open.forEach(el => el.style.fontSize = min + 'px');   // 開いたパネルの文字の大きさをそろえる
+  open.forEach(el => { if(el.firstElementChild) el.firstElementChild.style.fontSize = min + 'px'; });   // 開いたパネルの文字の大きさをそろえる
 }
 window.addEventListener('resize', () => { if(!$('monitor').classList.contains('hidden')) fitTiles($('mTiles')); });
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
