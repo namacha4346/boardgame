@@ -304,6 +304,16 @@
   .nt{flex:1; min-width:0}
   .pnote{background:rgba(20,14,52,.88); border:1px solid rgba(255,214,102,.45); border-radius:14px; padding:12px 14px; color:#fff; font-size:15px; line-height:1.6; text-align:left}
   .pnote .nw{max-width:40%}
+
+  /* 解説を1つずつ大きく出す */
+  #monitor .mNote .nOne{height:100%; display:flex; flex-direction:column; justify-content:center; gap:.7em; padding:0 1em}
+  #monitor .mNote .nOneHead{display:flex; align-items:center; gap:.5em; font-size:1.5em}
+  #monitor .mNote .nOneHead .nn{font-size:.9em}
+  #monitor .mNote .nOneText{font-weight:700; line-height:1.5}
+  .nbtns{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:6px}
+  .nbtns .btn{padding:10px 6px; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .nbtns .btn.on{background:var(--st-reveal); color:#fff; box-shadow:0 0 0 2px #b6f0cb inset}
+  .nbtns .wide{grid-column:span 3}
 </style>
 </head>
 <body class="pl">
@@ -385,7 +395,7 @@
       <div class="phase" id="hPhase">問題を選んでください</div>
       <button class="btn primary" id="hMain">次の問題を出す</button>
       <div id="hJudgeSlot"></div>
-      <div class="row hidden" id="hNoteRow" style="margin-top:8px"><button class="btn" id="hNoteT">モニターの解説を隠す</button></div>
+      <div class="hidden" id="hNoteRow" style="margin-top:10px"><div class="muted" id="hNoteHint">番号を押すと、その解説だけがモニターに大きく出ます</div><div class="nbtns" id="hNoteBtns"></div></div>
       <div class="row" style="align-items:center; margin-bottom:8px">
         <div style="flex:2"><b id="hQTitle">―</b> <span class="muted" id="hQSub"></span></div>
         <div class="ptsNow" id="hPts" style="text-align:right"></div>
@@ -971,7 +981,7 @@ $('hReveal').onclick = () => guard(async () => {
   let patch = {};
   if(H.phase === 'judging') patch = confirmPatch();
   curPanels().forEach((t,i) => patch['shown/p'+i] = t);
-  patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '', note: (curQ.note || '').trim() }; patch.noteOn = true; patch.newIdx = -1;
+  patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '', note: (curQ.note || '').trim() }; patch.noteSel = noteItems(curQ.note).some(e => e.n) ? -1 : 0; patch.newIdx = -1;
   await saveH(patch);
 });
 function startQuestion(idx){
@@ -1033,7 +1043,13 @@ function renderHost(){
   renderMain(canOpen, rv);
   const hasNote = H.phase === 'reveal' && H.answer && H.answer.note;
   $('hNoteRow').classList.toggle('hidden', !hasNote);
-  $('hNoteT').textContent = H.noteOn === false ? 'モニターに解説を出す' : 'モニターの解説を隠す（パネルに戻す）';
+  if(hasNote){
+    const items = noteItems(H.answer.note).filter(e => e.n), sel = noteSelOf(H);
+    $('hNoteHint').textContent = items.length ? '番号を押すと、その解説だけがモニターに大きく出ます（もう一度押すとパネルに戻ります）' : '解説をモニターに出すか選べます';
+    $('hNoteBtns').innerHTML = items.map(e => `<button class="btn${sel === e.n ? ' on' : ''}" data-n="${e.n}">${e.n} ${esc(e.w)}</button>`).join('')
+      + `<button class="btn wide${sel === 0 ? ' on' : ''}" data-n="0">解説をまとめて出す</button>`
+      + `<button class="btn wide${sel === -1 ? ' on' : ''}" data-n="-1">パネルと答えに戻す</button>`;
+  }
   renderRank(); renderAns(); renderQList(); renderNote();
 }
 // 次に押すボタンを1つだけ大きく出す（中身は下の各ボタンと同じ動き）
@@ -1057,17 +1073,26 @@ function renderMain(canOpen, rv){
   else if(card.parentNode === slot){ ansHome.parent.insertBefore(card, ansHome.next); }
 }
 const ansHome = { parent: $('hAnsCard').parentNode, next: $('hAnsCard').nextElementSibling };
-$('hNoteT').onclick = () => guard(async () => { if(H && H.phase === 'reveal') await saveH({ noteOn: H.noteOn === false }); });
+$('hNoteBtns').onclick = ev => {
+  const b = ev.target.closest('button[data-n]'); if(!b || !H || H.phase !== 'reveal') return;
+  const n = Number(b.dataset.n), cur = noteSelOf(H);
+  guard(async () => { await saveH({ noteSel: n > 0 && cur === n ? -1 : n }); });
+};
+// 解説の表示：-1＝パネルと答え、0＝まとめて、1〜＝その番号だけ（前の版の noteOn にも合わせる）
+function noteSelOf(st){ if(st.noteSel != null) return Number(st.noteSel); return st.noteOn === false ? -1 : 0; }
+function noteItems(t){
+  return String(t || '').split(/\n/).map(l => {
+    l = l.replace(/^\s*[-・*]\s*/, '').trim(); if(!l) return null;
+    const m = l.match(/^(\d{1,2})[\s.．、)）]*([^：:]{1,24})[：:]\s*(.+)$/);
+    return m ? { n: Number(m[1]), w: m[2].trim(), t: m[3] } : { n: 0, w: '', t: l };
+  }).filter(Boolean);
+}
 // 解説の文を行ごとに並べる（「1 言葉：説明」の形なら番号付き）
 function noteHTML(t){
-  return String(t || '').split(/\n/).map(l => {
-    l = l.replace(/^\s*[-・*]\s*/, '').trim(); if(!l) return '';
-    const m = l.match(/^(\d{1,2})[\s.．、)）]*([^：:]{1,24})[：:]\s*(.+)$/);
-    return m ? `<div class="nl"><span class="nn">${m[1]}</span><span class="nw">${esc(m[2].trim())}</span><span class="nt">${esc(m[3])}</span></div>` : `<div class="nl"><span class="nt">${esc(l)}</span></div>`;
-  }).join('');
+  return noteItems(t).map(e => e.n ? `<div class="nl"><span class="nn">${e.n}</span><span class="nw">${esc(e.w)}</span><span class="nt">${esc(e.t)}</span></div>` : `<div class="nl"><span class="nt">${esc(e.t)}</span></div>`).join('');
 }
-function fitNote(el){
-  let z = 2.4; el.style.fontSize = z + 'vw';
+function fitNote(el, start){
+  let z = start || 2.4; el.style.fontSize = z + 'vw';
   while(el.scrollHeight > el.clientHeight + 1 && z > 1.1){ z -= .1; el.style.fontSize = z.toFixed(2) + 'vw'; }
 }
 $('hMain').onclick = () => { if(mainAct && !$('hMain').disabled) $(mainAct).click(); };
@@ -1222,9 +1247,18 @@ function renderMonitor(){
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
   const ne = $('mNote'), nt = M.phase === 'reveal' && M.answer && M.answer.note ? M.answer.note : '';
-  const non = !!nt && M.noteOn !== false;
+  const sel = nt ? noteSelOf(M) : -1, one = sel > 0 ? noteItems(nt).find(e => e.n === sel) : null;
+  const non = !!nt && (sel === 0 || !!one);
   ne.parentNode.classList.toggle('noted', non); ne.classList.toggle('on', non);
-  if(non){ if(ne.dataset.t !== nt){ ne.dataset.t = nt; ne.innerHTML = '<div class="nHead">解説</div>' + noteHTML(nt); } requestAnimationFrame(() => fitNote(ne)); }
+  if(non){
+    const key = sel + '|' + nt;
+    if(ne.dataset.t !== key){
+      ne.dataset.t = key;
+      ne.innerHTML = one ? `<div class="nOne"><div class="nOneHead"><span class="nn">${one.n}</span><span class="nw">${esc(one.w)}</span></div><div class="nOneText">${esc(one.t)}</div></div>` : '<div class="nHead">解説</div>' + noteHTML(nt);
+      ne.classList.remove('on'); void ne.offsetWidth; ne.classList.add('on');
+    }
+    requestAnimationFrame(() => fitNote(ne, one ? 3.6 : 2.4));
+  }
   requestAnimationFrame(() => fitTiles(tl));
   const jn = $('mJoin'); jn.classList.toggle('hidden', !!M.qid);
   if(!M.qid && jn.dataset.room !== room){
