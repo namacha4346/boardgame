@@ -83,6 +83,39 @@
   .pres{text-align:center; padding:16px; border-radius:14px; font-size:22px; font-weight:900; color:#fff}
   .pres small{display:block; font-size:14px; font-weight:700; opacity:.9; margin-top:4px}
 
+
+  /* ===== 参加者画面：クイズ番組風 ===== */
+  body.pl{background:#0b0820; color:#fff; min-height:100dvh;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,214,102,.28), transparent 60%),
+      repeating-conic-gradient(from -90deg at 50% -8%, rgba(255,255,255,.055) 0deg 5deg, transparent 5deg 12deg),
+      radial-gradient(ellipse 120% 80% at 50% 110%, #3b1e7a 0%, transparent 60%),
+      linear-gradient(180deg, #1c1250 0%, #0b0820 100%);
+    background-attachment:fixed}
+  body.pl .muted{color:#c9c2e8}
+  body.pl h1{color:#ffd666; text-shadow:0 0 12px rgba(255,214,102,.45)}
+  body.pl .card{background:rgba(20,14,52,.78); border:1px solid rgba(255,214,102,.35); box-shadow:0 0 24px rgba(120,90,255,.18)}
+  body.pl input[type=text]{background:rgba(255,255,255,.08); color:#fff; border:2px solid rgba(255,214,102,.55)}
+  body.pl input[type=text]::placeholder{color:rgba(255,255,255,.45)}
+  body.pl .btn{background:rgba(255,255,255,.12); color:#fff}
+  body.pl .btn.primary{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 4px 0 #a86a00, 0 0 18px rgba(255,190,60,.45); text-shadow:0 1px 0 rgba(255,255,255,.4)}
+  body.pl .btn.primary:active{transform:translateY(3px); box-shadow:0 1px 0 #a86a00}
+  body.pl .badge{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 0 12px rgba(255,190,60,.5)}
+  body.pl #pScoreBox{background:rgba(255,255,255,.1); border:1px solid rgba(255,214,102,.5); border-radius:999px; padding:4px 12px; color:#ffd666; font-weight:800}
+  body.pl #pQno{color:#ffd666; font-weight:800; letter-spacing:.12em; font-size:14px}
+  body.pl .tile{border-radius:12px}
+  body.pl .tile.closed{background:linear-gradient(160deg,#5b8cff 0%,#2a4fd0 60%,#1d3aa8 100%); border:2px solid rgba(255,214,102,.7); box-shadow:inset 0 2px 0 rgba(255,255,255,.35), 0 3px 0 #10236b; text-shadow:0 2px 0 rgba(0,0,0,.3)}
+  body.pl .tile.open{background:linear-gradient(180deg,#ffffff,#efe9ff); color:#1a1240; border:2px solid #ffd666; box-shadow:0 0 14px rgba(255,214,102,.55)}
+  body.pl .pmsg{color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.5)}
+  body.pl .pres{box-shadow:0 0 22px rgba(255,255,255,.25); border:2px solid rgba(255,255,255,.5)}
+  #pOthers{margin-top:auto; background:rgba(20,14,52,.78); border:1px solid rgba(255,214,102,.35); border-radius:14px; padding:10px 12px}
+  #pOthers h3{margin:0 0 8px; font-size:13px; color:#ffd666; letter-spacing:.08em; display:flex; justify-content:space-between}
+  #pOthers .ol{display:flex; flex-wrap:wrap; gap:6px}
+  #pOthers .op{display:flex; align-items:center; gap:5px; padding:5px 10px; border-radius:999px; font-size:13px; font-weight:700; background:rgba(255,255,255,.08); color:#c9c2e8; border:1px solid rgba(255,255,255,.15)}
+  #pOthers .op i{font-style:normal; font-size:12px}
+  #pOthers .op.sent{background:rgba(255,214,102,.18); color:#ffe8a3; border-color:rgba(255,214,102,.6)}
+  #pOthers .op.done{background:rgba(47,158,91,.25); color:#b6f0cb; border-color:rgba(47,158,91,.7)}
+  #pOthers .op.me{outline:2px solid rgba(255,255,255,.5)}
   /* モニター */
   body.mon{overflow:hidden}
   body.mon .wrap{max-width:none; padding:0}
@@ -156,7 +189,7 @@
   <section id="player" class="hidden">
     <div class="ptop">
       <span class="badge" id="pName">名前</span>
-      <span class="muted"><span class="dot" id="pDot"></span><span id="pScore">0点</span>
+      <span class="muted"><span id="pScoreBox"><span class="dot" id="pDot"></span><span id="pScore">0点</span></span>
         <button class="btn sm" id="pChange" style="margin-left:6px">名前変更</button></span>
     </div>
     <div class="muted" id="pQno" style="text-align:center"></div>
@@ -168,6 +201,7 @@
       <div class="muted" id="pSent" style="text-align:center; margin-top:8px"></div>
     </div>
     <div id="pRes" class="pres hidden"></div>
+    <div id="pOthers" class="hidden"><h3><span>みんなの回答状況</span><span id="pOthersCnt"></span></h3><div class="ol" id="pOthersList"></div></div>
   </section>
 
   <!-- 司会 -->
@@ -316,7 +350,7 @@ const LS = {
   set(k,v){ try{ localStorage.setItem('ly.'+k, JSON.stringify(v)); }catch(e){} },
   del(k){ try{ localStorage.removeItem('ly.'+k); }catch(e){} }
 };
-const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); };
+const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id === 'player' || id === 'join'); };
 const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1' }; };
 const newId = () => Math.random().toString(36).slice(2,10);
 const roomPath = code => 'rooms/ly_' + code;   // 早押しボタンの部屋とは別の場所に保存する
@@ -432,6 +466,7 @@ function startPlayer(code){
     S = s.val();
     if(!S){ $('joinErr').textContent = 'この部屋は見つかりません。コードを確かめてください。'; return; }
     $('joinErr').textContent = '';
+    watchPlayerAns();
     renderPlayer();
   });
   get(ref(db, roomPath(room) + '/players/' + myId)).then(s => {
@@ -459,8 +494,36 @@ function tilesHTML(n, shown, cls, opts={}){
   return h;
 }
 
+// ほかの人が送ったかどうかだけを見る（答えの中身と正誤は出さない）
+let pAns = {}, pAnsUnsub = null;
+function watchPlayerAns(){
+  const key = S && S.qid && S.step ? S.qid + ':' + S.step : '';
+  if(watchPlayerAns.key === key) return; watchPlayerAns.key = key;
+  if(pAnsUnsub){ pAnsUnsub(); pAnsUnsub = null; } pAns = {};
+  if(key) pAnsUnsub = onValue(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}`), s => { pAns = s.val() || {}; renderOthers(); });
+  renderOthers();
+}
+function renderOthers(){
+  const box = $('pOthers');
+  const active = S && S.qid && S.step && (S.phase === 'open' || S.phase === 'judging' || S.phase === 'closed');
+  box.classList.toggle('hidden', !active);
+  if(!active) return;
+  const results = S.results || {};
+  const ids = Object.keys(names).sort((a,b) => (a === myId ? -1 : b === myId ? 1 : (names[a]||'').localeCompare(names[b]||'', 'ja')));
+  let sent = 0, need = 0;
+  $('pOthersList').innerHTML = ids.map(id => {
+    const me = id === myId ? ' me' : '';
+    const nm = esc(names[id] || '?') + (id === myId ? '（自分）' : '');
+    if(results[id] && results[id].step !== S.step) return `<span class="op done${me}"><i>★</i>${nm}　正解済み</span>`;
+    need++;
+    if(pAns[id]){ sent++; return `<span class="op sent${me}"><i>✓</i>${nm}　回答済み</span>`; }
+    return `<span class="op${me}"><i>…</i>${nm}　${S.phase === 'open' ? '考え中' : '未回答'}</span>`;
+  }).join('');
+  $('pOthersCnt').textContent = need ? `${sent}／${need}人 回答` : '';
+}
 function renderPlayer(){
   if(!S || $('player').classList.contains('hidden')) return;
+  renderOthers();
   $('pName').textContent = names[myId] || LS.get('name','');
   $('pScore').textContent = ((S.scores||{})[myId] || 0) + '点';
   const n = S.n || 0;
