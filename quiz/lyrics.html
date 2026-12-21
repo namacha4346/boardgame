@@ -533,6 +533,8 @@ const SAMPLES = [
 ];
 let Q = LS.get('qs', null);
 if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); }
+// 前の版のサンプル（文のパネル）が残っていたら、単語パネルの版に置きかえる
+Q.forEach(q => { if(q.lyric === 'うさぎ追いし/かの山/小鮒釣りし/かの川/夢は今も/めぐりて'){ q.lyric = SAMPLES[0].lyric; LS.set('qs', Q); } });
 const saveQ = () => LS.set('qs', Q);
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
 function curPanels(){
