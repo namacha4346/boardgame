@@ -55,6 +55,7 @@
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
   .scoreline{display:flex; gap:6px; justify-content:center; flex-wrap:wrap}
   .chip{font-size:13px; padding:4px 10px; border-radius:999px; color:#fff; font-weight:700; white-space:nowrap}
+  .chip b{display:inline-block; margin-left:.5em; padding-left:.5em; border-left:1.5px solid rgba(255,255,255,.65); font-size:15px; font-weight:900}
 
   .bigstate{font-size:22px; font-weight:800; text-align:center; padding:16px 8px; border-radius:12px; color:#fff; background:var(--st-wait); margin-bottom:10px}
   .order{list-style:none; padding:0; margin:0}
@@ -635,7 +636,7 @@ function renderPlayer(){
   $('pSync').textContent = synced ? ('時計あわせ済み（通信 '+(rtt/1000).toFixed(2)+'秒）') : '時計あわせ中…';
   const btn=$('bigBtn'); btn.style.background = COLORS[me.team]||'#888'; btn.classList.remove('first');
   const sc=$('pScores'); sc.innerHTML='';
-  if(S && S.teams) S.teams.slice(0,S.nTeams).forEach((tm,i)=>{ const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[i]; c.textContent=tm.name+' '+tm.score; sc.appendChild(c); });
+  if(S && S.teams) S.teams.slice(0,S.nTeams).forEach((tm,i)=>{ const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[i]; const cn=document.createElement('span'); cn.textContent=tm.name; const cb=document.createElement('b'); cb.textContent=tm.score; c.append(cn,cb); sc.appendChild(c); });
 
   let msg='司会の合図を待っています', can=false, label='押す！';
   if(!S){ msg='司会が部屋を開くのを待っています'; }

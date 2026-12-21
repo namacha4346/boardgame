@@ -118,6 +118,13 @@
   body.pl #pInput::placeholder{color:#c9bfa4}
   body.pl #pInput:focus{outline:none; border-bottom-color:#f2a91c}
   #pSent{font-size:12px; color:#8a7f63; text-align:center; margin-top:6px; min-height:16px}
+  #pSent.warn{color:#c0262c; font-weight:800; font-size:13px}
+  #pSent.ok{color:#1f7a45; font-weight:800; font-size:13px}
+  #player .flipCard.sent::after{content:'提出済'; position:absolute; right:8px; top:8px; transform:rotate(10deg); border:2px solid #d64045; color:#d64045; font-weight:900; font-size:12px; letter-spacing:.1em; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,.7)}
+  #pSend.pending{animation:tpulse 1s infinite}
+  /* 司会：次に押すボタン（いつも状態の帯のすぐ下） */
+  #hMain{width:100%; font-size:18px; padding:14px; margin:-2px 0 10px}
+  #hJudgeSlot > .card{margin:0 0 10px; border-color:rgba(180,150,255,.7); box-shadow:0 0 0 2px rgba(106,67,194,.45)}
   #player #pSend{width:86%}
   .deskTop{height:16px; margin:14px -6px 0; background:linear-gradient(180deg,#fff3c4,#e0b54a); border-radius:8px 8px 2px 2px; box-shadow:0 3px 0 #9a6f12}
   .deskFront{display:flex; align-items:center; gap:10px; padding:14px 14px 16px; margin:0 4px; background:linear-gradient(180deg,#7a1838,#4a0b22); border:2px solid #ffd666; border-top:0; border-radius:0 0 14px 14px; box-shadow:inset 0 -6px 14px rgba(0,0,0,.35), 0 10px 22px rgba(0,0,0,.5)}
@@ -132,7 +139,7 @@
   body.pl .tile.open{background:linear-gradient(180deg,#ffffff,#efe9ff); color:#1a1240; border:2px solid #ffd666; box-shadow:0 0 14px rgba(255,214,102,.55)}
   body.pl .pmsg{color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.5)}
   body.pl .pres{box-shadow:0 0 22px rgba(255,255,255,.25); border:2px solid rgba(255,255,255,.5)}
-  #pOthers{margin-top:auto; padding:2px 0 0}
+  #pOthers{margin-top:6px; padding:2px 0 0}
   #pOthers h3{margin:0 0 6px; font-size:12px; color:#ffd666; letter-spacing:.14em; display:flex; justify-content:space-between}
   #pOthers .ol{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; scrollbar-width:none}
   #pOthers .seat{flex:0 0 auto; width:76px; display:flex; flex-direction:column; align-items:center}
@@ -300,10 +307,9 @@
     <div class="stage"><div class="tiles" id="pTiles"></div></div>
     <div class="pmsg" id="pMsg">司会の合図を待っています</div>
     <div id="pRes" class="pres hidden"></div>
-    <div id="pOthers" class="hidden"><h3><span>回答者席</span><span id="pOthersCnt"></span></h3><div class="ol" id="pOthersList"></div></div>
     <div class="desk">
       <div id="pForm" class="flip off">
-        <div class="flipCard">
+        <div class="flipCard" id="pFlip">
           <div class="flipHead">ANSWER</div>
           <input type="text" id="pInput" maxlength="40" placeholder="答えを書いてね" autocomplete="off" enterkeyhint="send" disabled>
           <div id="pSent"></div>
@@ -317,6 +323,7 @@
         <div class="lcd"><span id="pScore">0</span><small>pt</small></div>
       </div>
     </div>
+    <div id="pOthers" class="hidden"><h3><span>回答者席</span><span id="pOthersCnt"></span></h3><div class="ol" id="pOthersList"></div></div>
   </section>
 
   <!-- 司会 -->
@@ -325,6 +332,8 @@
 
     <div class="card">
       <div class="phase" id="hPhase">問題を選んでください</div>
+      <button class="btn primary" id="hMain">次の問題を出す</button>
+      <div id="hJudgeSlot"></div>
       <div class="row" style="align-items:center; margin-bottom:8px">
         <div style="flex:2"><b id="hQTitle">―</b> <span class="muted" id="hQSub"></span></div>
         <div class="ptsNow" id="hPts" style="text-align:right"></div>
@@ -337,14 +346,14 @@
       </div>
       <div class="row" style="margin-top:8px">
         <button class="btn" id="hClose">締め切る</button>
-        <button class="btn primary" id="hReveal">答えを発表</button>
+        <button class="btn" id="hReveal">答えを発表</button>
       </div>
       <div class="row" style="margin-top:8px">
         <button class="btn" id="hNextQ">次の問題へ</button>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="hAnsCard">
       <h2>回答 <span class="muted" id="hAnsCnt"></span></h2>
       <div class="muted" id="hAnsNote" style="margin-bottom:6px">締め切ると自動で判定します。表記ゆれなどは ○／× を押して直せます。</div>
       <ul class="alist" id="hAnsList"></ul>
@@ -580,7 +589,20 @@ $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isC
 // 参加者
 // =====================================================================
 let pSentStep = -1, pResKey = '', pLockKey = '', pLockText = '';
-function lockForm(key, text){ pLockKey = key; pLockText = text; }   // このパネルで最後に出した答えを覚えておく（締め切りまでは出し直せる）
+function lockForm(key, text){ pLockKey = key; pLockText = text; }
+let pComposing = false, pAutoKey = '';
+// 書いた答えをまだ出していないか（出した答えと違う文字が入っているか）
+function pDirty(){ if(!S || S.phase !== 'open') return false; const v = $('pInput').value.trim().slice(0, 40); return !!v && !(pLockKey === S.qid + ':' + S.step && pLockText === v); }
+function pMark(){
+  const key = S && S.qid + ':' + S.step, sent = pLockKey === key && !!pLockText, open = S && S.phase === 'open' && remainSec(S) !== 0;
+  const dirty = open && pDirty();
+  $('pFlip').classList.toggle('sent', sent && !dirty && S.phase === 'open');
+  $('pSend').classList.toggle('pending', dirty);
+  $('pSend').textContent = sent ? 'フリップを出し直す' : 'フリップを出す';
+  const ps = $('pSent'); ps.classList.toggle('warn', dirty); ps.classList.toggle('ok', open && sent && !dirty);
+  if(dirty) ps.textContent = 'まだ出していません。「フリップを出す」を押してください';
+  else if(open && sent) ps.textContent = `「${pLockText}」を出しました（締め切りまでは出し直せます）`;
+}   // このパネルで最後に出した答えを覚えておく（締め切りまでは出し直せる）
 function startPlayer(code){
   room = code;
   $('jCode').textContent = code;
@@ -663,6 +685,7 @@ function renderPlayer(){
   const myRes = (S.results||{})[myId];
   const form = $('pForm'), res = $('pRes'), msg = $('pMsg');
   form.classList.add('off'); $('pInput').disabled = true; $('pSend').disabled = true; res.classList.add('hidden');
+  $('pFlip').classList.remove('sent'); $('pSend').classList.remove('pending'); $('pSent').classList.remove('warn', 'ok');
   if(S.phase === 'idle' || !S.qid){ msg.textContent = '司会の合図を待っています'; return; }
   if(S.phase === 'reveal'){
     msg.textContent = S.answer ? `正解は「${S.answer.title}」` : '正解発表';
@@ -695,6 +718,7 @@ function renderPlayer(){
       form.classList.remove('off'); $('pInput').disabled = false; $('pSend').disabled = false;
       if(pLockKey === key) $('pSent').textContent = `「${pLockText}」を出しました（締め切りまでは出し直せます）`;
     }
+    pMark();
     return;
   }
   if(S.phase === 'judging'){ msg.textContent = '締め切りました。判定中です…'; return; }
@@ -722,6 +746,9 @@ async function sendAnswer(){
   }
 }
 $('pSend').onclick = sendAnswer;
+$('pInput').addEventListener('input', () => { if(S && S.phase === 'open') pMark(); });
+$('pInput').addEventListener('compositionstart', () => { pComposing = true; });
+$('pInput').addEventListener('compositionend', () => { pComposing = false; if(S && S.phase === 'open') pMark(); });
 $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); sendAnswer(); } });
 
 // =====================================================================
@@ -759,7 +786,7 @@ let H = null, ans = {}, ansUnsub = null, editIdx = -1, curQ = null;
 function startHost(code){
   room = code; LS.set('hostRoom', code);
   history.replaceState(null, '', baseUrl());
-  show('host');
+  show('host'); keepAwake();
   $('hCode').textContent = code; $('hBigCode').textContent = code;
   const link = joinLink(code);
   $('hJoinLink').textContent = link;
@@ -888,6 +915,7 @@ function startQuestion(idx){
   saveH({ draft: null, qid: newId(), qsrc: q.id, qno: (H.qno || 0) + 1, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
     last: null, answer: null, phase: 'wait', pts: ptsFor(1, panels.length, H.top, H.dec), newIdx: -1, order: order.join(',') });
   q.used = true; saveQ(); renderQList();
+  try{ $('hPhase').scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){}
 }
 $('hNextQ').onclick = () => {
   const i = Q.findIndex(q => q.id === (H && H.qsrc));
@@ -927,13 +955,35 @@ function renderHost(){
   $('hNext').textContent = H.phase === 'judging' ? '確定して次を開く' : '次を開く';
   $('hClose').disabled = !(H.phase === 'open' || H.phase === 'judging');
   $('hClose').textContent = H.phase === 'judging' ? '判定を確定' : '締め切る';
-  $('hClose').classList.toggle('primary', H.phase === 'judging');
   const rv = canReveal();
   $('hReveal').disabled = !rv;
   $('hReveal').textContent = rv || !H.qid || H.phase === 'reveal' ? '答えを発表' : '答えを発表（全員正解か最後の判定後）';
   if(H.qid && !curQ) $('hQSub').textContent += '（この端末の問題リストにない問題です）';
+  renderMain(canOpen, rv);
   renderRank(); renderAns(); renderQList(); renderNote();
 }
+// 次に押すボタンを1つだけ大きく出す（中身は下の各ボタンと同じ動き）
+let mainAct = null;
+function renderMain(canOpen, rv){
+  const b = $('hMain'); let label = '次の問題を出す', act = 'hNextQ', ok = true;
+  if(!H.qid || H.phase === 'idle'){ label = '次の問題を出す'; act = 'hNextQ'; }
+  else if(H.phase === 'wait'){ label = '1枚目を開く'; act = 'hNext'; ok = canOpen; }
+  else if(H.phase === 'open'){ label = '締め切る'; act = 'hClose'; }
+  else if(H.phase === 'judging'){ label = '判定を確定'; act = 'hClose'; }
+  else if(H.phase === 'closed'){
+    if(rv){ label = '答えを発表'; act = 'hReveal'; }
+    else if(canOpen){ label = `${(H.step || 0) + 1}枚目を開く`; act = 'hNext'; }
+    else { label = '次のパネルはありません'; ok = false; }
+  }
+  else if(H.phase === 'reveal'){ label = '次の問題へ'; act = 'hNextQ'; }
+  b.textContent = label; b.disabled = !ok; mainAct = act;
+  // ○×確認中は、回答一覧をこのボタンのすぐ下に移す（スクロールしなくても直せるように）
+  const card = $('hAnsCard'), slot = $('hJudgeSlot');
+  if(H.phase === 'judging'){ if(card.parentNode !== slot) slot.appendChild(card); }
+  else if(card.parentNode === slot){ ansHome.parent.insertBefore(card, ansHome.next); }
+}
+const ansHome = { parent: $('hAnsCard').parentNode, next: $('hAnsCard').nextElementSibling };
+$('hMain').onclick = () => { if(mainAct && !$('hMain').disabled) $(mainAct).click(); };
 function renderRank(){
   const list = ranking(H.scores, names);
   $('hRank').innerHTML = list.length ? list.map(x => `<li><span class="r">${x.rank}</span><span class="n">${esc(x.name)}</span>
@@ -1126,6 +1176,10 @@ setInterval(() => {
     pt.classList.toggle('hidden', left == null);
     if(left != null){ pt.textContent = left; pt.classList.toggle('warn', left <= 5); pt.classList.toggle('zero', left === 0); }
     if(left === 0 && !$('pSend').disabled) renderPlayer();
+    if(left != null && left > 0 && left <= 2 && !pComposing && pDirty() && !$('pSend').disabled){
+      const k = S.qid + ':' + S.step + '|' + $('pInput').value.trim();
+      if(pAutoKey !== k){ pAutoKey = k; sendAnswer(); }
+    }
   }
   if(!$('host').classList.contains('hidden') && H){
     const left = remainSec(H);
@@ -1145,8 +1199,18 @@ setInterval(() => {
     const left = remainSec(M), mt = $('mTimer');
     mt.classList.toggle('hidden', left == null);
     if(left != null){ mt.textContent = left; mt.classList.toggle('warn', left <= 5); mt.classList.toggle('zero', left === 0); }
+    if(left === 0){ const st = $('mStat'); st.textContent = `${M.step}枚目　締め切り　判定中…`; st.style.background = 'var(--st-judge)'; }
   }
 }, 250);
+// 司会とモニターの画面が消えないようにする（スマホが眠ると0秒の自動締め切りが止まるため）
+let wakeLock = null;
+async function keepAwake(){
+  if(!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  if($('host').classList.contains('hidden') && $('monitor').classList.contains('hidden')) return;
+  try{ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') keepAwake(); });
+document.addEventListener('click', () => keepAwake(), true);
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
 
 // =====================================================================
