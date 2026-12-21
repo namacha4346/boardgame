@@ -543,6 +543,13 @@ function remainSec(st){
   if(!st || st.phase !== 'open' || !st.openAt || !(+st.limit > 0)) return null;
   return Math.max(0, Math.ceil((st.openAt + st.limit * 1000 - nowS()) / 1000));
 }
+// 締め切りまでの残りミリ秒（過ぎたらマイナス）
+function remainMs(st){
+  if(!st || st.phase !== 'open' || !st.openAt || !(+st.limit > 0)) return null;
+  return st.openAt + st.limit * 1000 - nowS();
+}
+const LAST_SEND_MS = 300;   // 参加者：締め切りの0.3秒前になったら、書いてある答えを自動で出す
+const CLOSE_GRACE_MS = 1500;   // 司会：0秒のあと1.5秒待ってから締め切る（最後の瞬間に出た答えを受け取るため）
 
 const myId = readHash().p
   ? (()=>{ try{ let v=sessionStorage.getItem('rs.tpid'); if(!v){ v='t'+newId(); sessionStorage.setItem('rs.tpid', v); } return v; }catch(e){ return 't'+newId(); } })()
@@ -600,7 +607,7 @@ function pMark(){
   $('pSend').classList.toggle('pending', dirty);
   $('pSend').textContent = sent ? 'フリップを出し直す' : 'フリップを出す';
   const ps = $('pSent'); ps.classList.toggle('warn', dirty); ps.classList.toggle('ok', open && sent && !dirty);
-  if(dirty) ps.textContent = 'まだ出していません。「フリップを出す」を押してください';
+  if(dirty) ps.textContent = 'まだ出していません。「フリップを出す」を押してください（締め切りの瞬間には自動で出ます）';
   else if(open && sent) ps.textContent = `「${pLockText}」を出しました（締め切りまでは出し直せます）`;
 }   // このパネルで最後に出した答えを覚えておく（締め切りまでは出し直せる）
 function startPlayer(code){
@@ -730,10 +737,11 @@ function renderPlayer(){
     else if(mine == null){ res.classList.remove('hidden'); res.style.background = 'var(--st-wait)'; res.innerHTML = `この回は未回答<small>次のパネルで答えられます</small>`; }
   }
 }
-async function sendAnswer(){
+async function sendAnswer(auto){
   if(!S || S.phase !== 'open') return;
   const key = S.qid + ':' + S.step;
-  if(remainSec(S) === 0) return;
+  const rm = remainMs(S);
+  if(remainSec(S) === 0 && !(auto === true && rm != null && rm > -CLOSE_GRACE_MS)) return;   // 自動提出だけは締め切りの瞬間でも送る
   const text = $('pInput').value.trim().slice(0, 40); if(!text) return;
   $('pSend').disabled = true; $('pInput').disabled = true;
   const path = `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`;
@@ -745,7 +753,7 @@ async function sendAnswer(){
     $('pSend').disabled = false; $('pInput').disabled = false;
   }
 }
-$('pSend').onclick = sendAnswer;
+$('pSend').onclick = () => sendAnswer();
 $('pInput').addEventListener('input', () => { if(S && S.phase === 'open') pMark(); });
 $('pInput').addEventListener('compositionstart', () => { pComposing = true; });
 $('pInput').addEventListener('compositionend', () => { pComposing = false; if(S && S.phase === 'open') pMark(); });
@@ -1175,18 +1183,20 @@ setInterval(() => {
     const left = remainSec(S), pt = $('pTimer');
     pt.classList.toggle('hidden', left == null);
     if(left != null){ pt.textContent = left; pt.classList.toggle('warn', left <= 5); pt.classList.toggle('zero', left === 0); }
-    if(left === 0 && !$('pSend').disabled) renderPlayer();
-    if(left != null && left > 0 && left <= 2 && !pComposing && pDirty() && !$('pSend').disabled){
+    // 締め切りの直前（0.3秒前〜）に、書いたまま出していない答えを自動で出す（変換中の文字もそのまま）
+    const rm = remainMs(S);
+    if(rm != null && rm <= LAST_SEND_MS && rm > -CLOSE_GRACE_MS && pDirty()){
       const k = S.qid + ':' + S.step + '|' + $('pInput').value.trim();
-      if(pAutoKey !== k){ pAutoKey = k; sendAnswer(); }
+      if(pAutoKey !== k){ pAutoKey = k; sendAnswer(true); }
     }
+    if(left === 0 && !$('pSend').disabled) renderPlayer();
   }
   if(!$('host').classList.contains('hidden') && H){
     const left = remainSec(H);
     if(left != null){
-      $('hPhase').textContent = `${H.step}枚目　回答受付中　残り ${left}秒`;
+      $('hPhase').textContent = left > 0 ? `${H.step}枚目　回答受付中　残り ${left}秒` : `${H.step}枚目　締め切り中…（最後の答えを受け取っています）`;
       const key = H.qid + ':' + H.step;
-      if(left === 0 && autoKey !== key){
+      if(left === 0 && autoKey !== key && remainMs(H) <= -CLOSE_GRACE_MS){
         guard(async () => {
           if(!H || H.phase !== 'open' || H.qid + ':' + H.step !== key || autoKey === key) return;
           autoKey = key;
