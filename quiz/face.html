@@ -324,13 +324,18 @@
   .tile.img img, .mTile.img img{width:100%; height:100%; object-fit:cover; display:block}
   .tiles.pic.whole, #monitor .mTiles.whole{gap:0 !important}
   .tiles.pic.whole .tile, #monitor .mTiles.whole .mTile{border-radius:0 !important}
-  .tile .peekImg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.38; border-radius:inherit; pointer-events:none}
+  .tile .peekImg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.45; border-radius:inherit; pointer-events:none}
   .tile .tno{position:relative; z-index:1; text-shadow:0 2px 4px rgba(0,0,0,.6)}
   .tile .ordr{position:absolute; z-index:1; left:4px; bottom:3px; font-size:10px; font-weight:800; background:rgba(0,0,0,.45); color:#fff; padding:1px 5px; border-radius:6px}
   .tile.nextup{box-shadow:0 0 0 3px #ffd666 inset !important}
   #monitor .mStage{flex:1; min-height:0; display:flex; align-items:center; justify-content:center}
   #monitor .mTiles{flex:none; grid-template-rows:repeat(3,1fr); grid-auto-rows:auto; gap:.6vw}
   #monitor .mTile{padding:0}
+  #monitor .mMain.rev{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:1fr; align-items:center}
+  #monitor .mMain.rev .mStage{height:100%}
+  #monitor .mMain.rev .mInfo{display:none}
+  #monitor .mMain.rev .mAns{font-size:min(4.6vw,9vh)}
+  .saveErr{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:20; background:#d64045; color:#fff; font-weight:800; padding:10px 16px; border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,.4); font-size:14px; max-width:92vw; text-align:center}
   /* 編集画面：写真の切り抜きと開く順 */
   .ffile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; border:2px dashed rgba(255,214,102,.55); border-radius:12px; padding:16px; text-align:center; cursor:pointer; color:#ffe9a8; font-weight:700}
   .ffile.drag{background:rgba(255,214,102,.12)}
@@ -1010,7 +1015,14 @@ function startHost(code){
   });
   renderQList();
 }
-const saveH = patch => update(stateRef(), patch).catch(() => {});
+let errTimer = 0;
+function saveErr(){
+  let el = document.querySelector('.saveErr');
+  if(!el){ el = document.createElement('div'); el.className = 'saveErr'; document.body.appendChild(el); }
+  el.textContent = '部屋に書き込めませんでした。通信を確かめて、もう一度押してください';
+  el.classList.remove('hidden'); clearTimeout(errTimer); errTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+}
+const saveH = patch => update(stateRef(), patch).catch(() => saveErr());
 function watchAns(){
   const key = H && H.qid ? H.qid + ':' + H.step : '';
   if(watchAns.key === key) return;
@@ -1266,7 +1278,7 @@ function openEdit(i){
   $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eNote').value = q.note || '';
   eOrder = orderOf(q); eOrdering = null; eImg = q.img || ''; eAr = +q.ar || .75; eSrc = null;
   $('eZoom').value = 100; $('eX').value = 50; $('eY').value = 50;
-  if(eImg) loadImg(eImg).then(im => { if(eImg === q.img) eSrc = im; }).catch(() => {});
+  if(eImg) loadImg(eImg).then(im => { if(eImg === q.img){ eSrc = im; renderCrop(); } }).catch(() => {});
   $('eDel').classList.toggle('hidden', i < 0); $('eErr').textContent = '';
   $('qEdit').classList.remove('hidden'); renderCrop(); $('qEdit').scrollIntoView({ behavior:'smooth' });
 }
@@ -1421,6 +1433,7 @@ function renderMonitor(){
   $('mCnt').textContent = cnt; $('mCnt').classList.toggle('hidden', !cnt);
   $('mWho').textContent = who;
   const ae = $('mAns');
+  $('mStage').parentNode.classList.toggle('rev', M.phase === 'reveal' && !!M.answer);
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
   const ne = $('mNote'), nt = M.phase === 'reveal' && M.answer && M.answer.note ? M.answer.note : '';
