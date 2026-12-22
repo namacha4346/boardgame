@@ -333,7 +333,7 @@
   #monitor .mTile{padding:0}
   #monitor .mMain.rev{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); grid-template-rows:1fr; align-items:center}
   #monitor .mMain.rev .mStage{height:100%}
-  #monitor .mMain.rev .mInfo{display:none}
+  #monitor .mMain.rev .mInfo, #monitor .mMain.revw .mInfo{display:none}
   #monitor .mMain.rev .mAns{font-size:min(4.6vw,9vh)}
   .saveErr{position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:20; background:#d64045; color:#fff; font-weight:800; padding:10px 16px; border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,.4); font-size:14px; max-width:92vw; text-align:center}
   /* 編集画面：写真の切り抜きと開く順 */
@@ -1433,7 +1433,9 @@ function renderMonitor(){
   $('mCnt').textContent = cnt; $('mCnt').classList.toggle('hidden', !cnt);
   $('mWho').textContent = who;
   const ae = $('mAns');
-  $('mStage').parentNode.classList.toggle('rev', M.phase === 'reveal' && !!M.answer);
+  const isRev = M.phase === 'reveal' && !!M.answer, tall = (+M.ar || .75) < .95;
+  $('mStage').parentNode.classList.toggle('rev', isRev && tall);    // 縦長の写真は、写真と答えを横に並べて大きく見せる
+  $('mStage').parentNode.classList.toggle('revw', isRev && !tall);
   if(M.phase === 'reveal' && M.answer){ ae.innerHTML = `${esc(M.answer.title)}${M.answer.artist ? `<small>${esc(M.answer.artist)}</small>` : ''}`; ae.classList.add('on'); }
   else ae.classList.remove('on');
   const ne = $('mNote'), nt = M.phase === 'reveal' && M.answer && M.answer.note ? M.answer.note : '';
