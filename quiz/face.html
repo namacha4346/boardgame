@@ -577,6 +577,7 @@ const FIXED_CONFIG = {
 };
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
@@ -637,6 +638,27 @@ const sfx = {
 // ---------- Firebase ----------
 const app = initializeApp(FIXED_CONFIG);
 const db = getDatabase(app);
+
+// ---------- 見えないログイン（匿名） ----------
+// Firebase のルールで「部屋を作った司会の端末」「答えを出した本人」を見分けるために使う。
+// ログインできなくても（Firebase 側の設定前など）今までどおり動くよう、失敗したら UID なしで続ける。
+let UID = null;
+try{
+  const au = getAuth(app);
+  const cred = await Promise.race([signInAnonymously(au), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+  UID = cred.user.uid;
+}catch(e){ console.warn('匿名ログインできませんでした', e); }
+// 部屋の持ち主（司会の端末）を記録する。前からある部屋は、最初に司会画面を開いた端末が持ち主になる
+async function ensureOwner(path){
+  if(!UID) return true;
+  try{
+    const s = await get(ref(db, path + '/owner'));
+    if(!s.exists()){ await set(ref(db, path + '/owner'), UID); return true; }
+    if(s.val() === UID) return true;
+  }catch(e){ return true; }
+  alert('この部屋は別の端末の司会が使っています。新しい部屋を作ってください。');
+  return false;
+}
 let connected = false;
 onValue(ref(db, '.info/connected'), s => {
   connected = !!s.val();
@@ -692,6 +714,7 @@ $('makeRoom').onclick = async () => {
     const s = await get(ref(db, roomPath(code) + '/state')).catch(() => null);
     if(!s || !s.exists()) break;
   }
+  if(UID) await set(ref(db, roomPath(code) + '/owner'), UID).catch(() => {});
   await set(ref(db, roomPath(code) + '/state'), {
     created: serverTimestamp(), host: myId, phase: 'idle', qno: 0, qid: '', n: 0, step: 0,
     shown: {}, scores: {}, base: {}, results: {}, last: null, answer: null, top: '', dec: 1
@@ -748,7 +771,7 @@ $('nameInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isC
 $('joinBtn').onclick = async () => {
   const name = $('nameInput').value.trim().slice(0, 12); if(!name) return;
   LS.set('name', name);
-  await set(ref(db, roomPath(room) + '/players/' + myId), { name, joined: serverTimestamp() }).catch(() => { $('joinErr').textContent = '参加できませんでした。通信を確かめてください。'; });
+  await set(ref(db, roomPath(room) + '/players/' + myId), { name, uid: UID, joined: serverTimestamp() }).catch(() => { $('joinErr').textContent = '参加できませんでした。通信を確かめてください。'; });
   show('player'); renderPlayer();
 };
 $('pChange').onclick = () => show('join');
@@ -786,7 +809,7 @@ function watchPlayerAns(){
   const key = S && S.qid && S.step ? S.qid + ':' + S.step : '';
   if(watchPlayerAns.key === key) return; watchPlayerAns.key = key;
   if(pAnsUnsub){ pAnsUnsub(); pAnsUnsub = null; } pAns = {};
-  if(key) pAnsUnsub = onValue(ref(db, `${roomPath(room)}/ans/${S.qid}/s${S.step}`), s => { pAns = s.val() || {}; renderOthers(); });
+  if(key) pAnsUnsub = onValue(ref(db, `${roomPath(room)}/sub/${S.qid}/s${S.step}`), s => { pAns = s.val() || {}; renderOthers(); });
   renderOthers();
 }
 function renderOthers(){
@@ -875,7 +898,8 @@ async function sendAnswer(auto){
   $('pSend').disabled = true; $('pInput').disabled = true;
   const path = `${roomPath(room)}/ans/${S.qid}/s${S.step}/${myId}`;
   try{
-    await set(ref(db, path), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });   // 出し直したら上書き（最後の答えで判定）
+    await set(ref(db, path), { text, name: names[myId] || LS.get('name',''), t: serverTimestamp() });
+    set(ref(db, path.replace('/ans/', '/sub/')), true).catch(() => {});   // 出したことだけを全員に見せる（答えの中身は司会だけが読める）   // 出し直したら上書き（最後の答えで判定）
     lockForm(key, text); pSentStep = S.step; sfx.send(); $('pInput').blur(); renderPlayer();
   }catch(e){
     $('pSent').textContent = '送れませんでした。通信を確かめてもう一度押してください。';
@@ -990,7 +1014,8 @@ function ensurePieces(){
 const hostOrder = () => { const o = String((H && H.order) || '').split(',').filter(x => x !== '').map(Number); return o.length === 9 ? o : DEFAULT_ORDER.slice(); };
 let H = null, ans = {}, ansUnsub = null, editIdx = -1, curQ = null;
 
-function startHost(code){
+async function startHost(code){
+  if(!(await ensureOwner(roomPath(code)))){ LS.del('hostRoom'); goHome(); return; }
   room = code; LS.set('hostRoom', code);
   history.replaceState(null, '', baseUrl());
   show('host'); keepAwake();
@@ -1401,7 +1426,7 @@ function watchMonAns(){
   const key = M && M.qid && M.step ? M.qid + ':' + M.step : '';
   if(watchMonAns.key === key) return; watchMonAns.key = key;
   if(mUnsub){ mUnsub(); mUnsub = null; } mAns = {};
-  if(key) mUnsub = onValue(ref(db, `${roomPath(room)}/ans/${M.qid}/s${M.step}`), s => { mAns = s.val() || {}; renderMonitor(); });
+  if(key) mUnsub = onValue(ref(db, `${roomPath(room)}/sub/${M.qid}/s${M.step}`), s => { mAns = s.val() || {}; renderMonitor(); });
 }
 function monSounds(a, b){
   if(!a || !b || $('monStart').classList.contains('hidden') === false) return;

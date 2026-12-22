@@ -479,6 +479,7 @@ const FIXED_CONFIG = {
 // ==========================================================================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
@@ -563,9 +564,30 @@ $('resetCfg').onclick = e => { e.preventDefault(); LS.del('cfg'); location.hash=
 if(!CONFIG){ show('setup'); }
 else boot();
 
-function boot(){
+async function boot(){
 const app = initializeApp(CONFIG);
 const db = getDatabase(app);
+
+// ---------- 見えないログイン（匿名） ----------
+// Firebase のルールで「部屋を作った司会の端末」「答えを出した本人」を見分けるために使う。
+// ログインできなくても（Firebase 側の設定前など）今までどおり動くよう、失敗したら UID なしで続ける。
+let UID = null;
+try{
+  const au = getAuth(app);
+  const cred = await Promise.race([signInAnonymously(au), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000))]);
+  UID = cred.user.uid;
+}catch(e){ console.warn('匿名ログインできませんでした', e); }
+// 部屋の持ち主（司会の端末）を記録する。前からある部屋は、最初に司会画面を開いた端末が持ち主になる
+async function ensureOwner(path){
+  if(!UID) return true;
+  try{
+    const s = await get(ref(db, path + '/owner'));
+    if(!s.exists()){ await set(ref(db, path + '/owner'), UID); return true; }
+    if(s.val() === UID) return true;
+  }catch(e){ return true; }
+  alert('この部屋は別の端末の司会が使っています。新しい部屋を作ってください。');
+  return false;
+}
 let connected = false;
 onValue(ref(db, '.info/connected'), s => {
   connected = !!s.val();
@@ -592,7 +614,7 @@ function revealCount(rv, text, speed){ const L=[...(text||'')].length; if(!rv ||
 // ---------- 時計あわせ（サーバー時刻との差を測る） ----------
 let offset = 0, rtt = null, synced = false;
 async function syncClock(){
-  const r = ref(db, 'rooms/'+room+'/sync/'+myId);
+  const r = ref(db, 'rooms/'+room+'/sync/'+(UID ? UID+'_'+myId : myId));
   let best = null;
   for(let i=0;i<5;i++){
     try{
@@ -659,7 +681,7 @@ function validateJoin(){ $('joinBtn').disabled = !(me.team!=null && $('nameInput
 $('nameInput').addEventListener('input', validateJoin);
 function writeMe(){
   const r = ref(db,'rooms/'+room+'/players/'+myId);
-  set(r, { team: me.team, name: me.name, rtt: rtt, at: serverTimestamp() }).catch(()=>{});
+  set(r, { team: me.team, name: me.name, uid: UID, rtt: rtt, at: serverTimestamp() }).catch(()=>{});
   onDisconnect(r).remove();
 }
 $('joinBtn').onclick = () => {
@@ -707,7 +729,7 @@ $('bigBtn').addEventListener('pointerdown', e => {
   if($('bigBtn').disabled || !S) return;
   myPressRound = S.round;
   set(ref(db,'rooms/'+room+'/buzz/'+S.round+'/'+myId), {
-    t: tPress + offset, srv: serverTimestamp(), team: me.team, name: me.name, synced
+    t: tPress + offset, srv: serverTimestamp(), team: me.team, name: me.name, uid: UID, synced
   }).catch(()=>{});
   sfx.press(); try{ navigator.vibrate && navigator.vibrate(60); }catch(err){}
   renderPlayer();
@@ -722,10 +744,16 @@ let settleTimer = null, buzzUnsub = null;
 let Q = [];                   // 問題リスト [{id,type,text,answer,hasMedia}]
 let monitorsOn = 0;           // モニター画面が開いている数（開いていれば効果音はモニター側で鳴らす）
 const hs = name => { if(!monitorsOn) sfx[name](); };
-const monLink = code => location.href.split('#')[0] + '#c=' + code + '&m=1';
+let MKEY = '';                // モニター用の合言葉（モニター用リンクにだけ入る。これがないと問題と答えは読めない）
+const monLink = code => location.href.split('#')[0] + '#c=' + code + '&m=1' + (MKEY ? '&mk=' + MKEY : '');
 const stateRef = () => ref(db,'rooms/'+room+'/state');
 
 async function startHost(){
+  if(!(await ensureOwner('rooms/'+room))){ LS.del('host.'+room); location.hash = ''; location.reload(); return; }
+  if(UID){ try{
+    const ks = await get(ref(db,'rooms/'+room+'/secret/mkey')); MKEY = ks.val() || '';
+    if(!MKEY){ MKEY = newPid() + newPid(); await set(ref(db,'rooms/'+room+'/secret/mkey'), MKEY); }
+  }catch(e){ MKEY = ''; } }
   show('host'); audio();
   $('hCode').textContent = room; $('hCodeBig').textContent = room;
   const link = joinLink(room); $('hLink').textContent = link;
@@ -1094,7 +1122,9 @@ async function startMonitor(){
     try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){}
   };
   $('mFs').onclick = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }catch(e){} };
-  const mr = ref(db,'rooms/'+room+'/monitors/'+myId);
+  const mk = new URLSearchParams(location.hash.slice(1)).get('mk') || '';
+  if(UID && mk) await set(ref(db,'rooms/'+room+'/mon/'+UID), mk).catch(()=>{});   // 合言葉が合えば問題リストを読める
+  const mr = ref(db,'rooms/'+room+'/monitors/'+(UID || myId));
   onValue(ref(db,'.info/connected'), s => { if(s.val()){ set(mr, true).catch(()=>{}); onDisconnect(mr).remove(); } });
   syncClock(); setInterval(syncClock, 60000);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { MQ = arr(s.val()); });
