@@ -501,7 +501,7 @@
       <div class="row" style="margin-top:8px"><button class="btn sm" id="openTest">テスト参加者を開く</button></div>
     </details>
 
-    <div class="row"><button class="btn sm" id="hLeave">ホームに戻る</button></div>
+    <div class="row"><button class="btn sm" id="hLeave">ホームに戻る</button><button class="btn sm" id="hDelRoom">この部屋を消す</button></div>
   </section>
 
   <!-- モニター -->
@@ -545,7 +545,7 @@ const LS = {
   del(k){ try{ localStorage.removeItem('rs.'+k); }catch(e){} }
 };
 const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id !== 'monitor'); };
-const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1' }; };
+const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1', h:h.get('h')==='1' }; };
 const newId = () => Math.random().toString(36).slice(2,10);
 const roomPath = code => 'rooms/rs_' + code;   // 早押しボタン・歌詞パネル版の部屋とは別の場所に保存する
 
@@ -615,6 +615,46 @@ async function ensureOwner(path){
   alert('この部屋は別の端末の司会が使っています。新しい部屋を作ってください。');
   return false;
 }
+// ---------- この端末の部屋（古い部屋の片付け） ----------
+// この端末で司会をした部屋を覚えておき、7日開いていない部屋はホーム画面を開いたときに消す。
+// 消せるのは持ち主（この端末）の部屋だけ。別の端末が持ち主の部屋は一覧から外すだけ。
+const ROOM_KEEP_DAYS = 7;
+const roomDb = code => roomPath(code);
+function myRooms(){
+  const v = LS.get('myRooms', null); if(v && typeof v === 'object') return v;
+  const o = {}; const h = LS.get('hostRoom', null); if(h) o[h] = Date.now(); LS.set('myRooms', o); return o;
+}
+function touchRoom(code){ const o = myRooms(); o[code] = Date.now(); LS.set('myRooms', o); }
+function forgetRoom(code){ const o = myRooms(); delete o[code]; LS.set('myRooms', o); if(LS.get('hostRoom', null) === code) LS.del('hostRoom'); }
+async function deleteRoom(code){
+  const path = roomDb(code);
+  if(UID){
+    let s = null; try{ s = await get(ref(db, path + '/owner')); }catch(e){ return false; }
+    if(s.exists() && s.val() !== UID){ forgetRoom(code); return true; }
+    if(!s.exists()){ try{ await set(ref(db, path + '/owner'), UID); }catch(e){ return false; } }
+  }
+  try{ await remove(ref(db, path)); }catch(e){ return false; }
+  forgetRoom(code); return true;
+}
+async function cleanOldRooms(except){
+  const o = myRooms(), limit = Date.now() - ROOM_KEEP_DAYS * 864e5;
+  for(const [code, t] of Object.entries(o)){ if(code !== except && !(t > limit)) await deleteRoom(code); }
+}
+const fmtDay = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
+function renderMyRooms(openFn){
+  const box = $('lastRoomLine'), o = myRooms(), codes = Object.keys(o).sort((a, b) => o[b] - o[a]);
+  if(!codes.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div style="margin-bottom:4px">この端末で司会をした部屋（${ROOM_KEEP_DAYS}日開かないと自動で消えます）</div>` +
+    codes.map(c => `<div style="display:flex;gap:10px;align-items:center;padding:3px 0"><b>${esc(c)}</b><span>${fmtDay(o[c])}</span>` +
+      `<a href="#" data-open="${esc(c)}">司会として戻る</a><a href="#" data-del="${esc(c)}" style="margin-left:auto">消す</a></div>`).join('');
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = e => { e.preventDefault(); openFn(a.dataset.open); });
+  box.querySelectorAll('[data-del]').forEach(a => a.onclick = async e => {
+    e.preventDefault(); const c = a.dataset.del;
+    if(!confirm(`部屋 ${c} を消しますか？\n参加者の画面も止まり、元に戻せません。`)) return;
+    if(!(await deleteRoom(c))) alert('消せませんでした。通信を確かめてください。');
+    renderMyRooms(openFn);
+  });
+}
 let connected = false;
 onValue(ref(db, '.info/connected'), s => {
   connected = !!s.val();
@@ -657,9 +697,8 @@ const stateRef = () => ref(db, roomPath(room) + '/state');
 function goHome(){
   history.replaceState(null, '', baseUrl());
   show('home');
-  const last = LS.get('hostRoom', null);
-  $('lastRoomLine').innerHTML = last ? `前回の部屋 <b>${esc(last)}</b> に <a href="#" id="backRoom">司会として戻る</a>` : '';
-  if(last) $('backRoom').onclick = e => { e.preventDefault(); startHost(last); };
+  renderMyRooms(startHost);
+  cleanOldRooms('').then(() => renderMyRooms(startHost));
 }
 $('makeRoom').onclick = async () => {
   $('makeRoom').disabled = true;
@@ -889,7 +928,8 @@ function curPanels(){
 let H = null, ans = {}, ansUnsub = null, editIdx = -1, curQ = null;
 
 async function startHost(code){
-  if(!(await ensureOwner(roomPath(code)))){ LS.del('hostRoom'); goHome(); return; }
+  if(!(await ensureOwner(roomPath(code)))){ forgetRoom(code); goHome(); return; }
+  touchRoom(code);
   room = code; LS.set('hostRoom', code);
   history.replaceState(null, '', baseUrl());
   show('host'); keepAwake();
@@ -1205,6 +1245,10 @@ $('copyJoin').onclick = () => { navigator.clipboard && navigator.clipboard.write
 $('openMon').onclick = () => window.open(joinLink(room) + '&m=1', '_blank');
 $('openTest').onclick = () => window.open(joinLink(room) + '&p=1', '_blank');
 $('hLeave').onclick = () => goHome();
+$('hDelRoom').onclick = async () => {
+  if(!confirm('この部屋（' + room + '）を消しますか？\n参加者の画面も止まり、元に戻せません。')) return;
+  if(await deleteRoom(room)) location.reload(); else alert('消せませんでした。通信を確かめてください。');
+};
 
 // =====================================================================
 // モニター
@@ -1371,8 +1415,8 @@ $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscr
 // 起動
 // =====================================================================
 function route(){
-  const { c, m } = readHash();
-  if(c.length === 4){ if(m) startMonitor(c); else startPlayer(c); }
+  const { c, m, h } = readHash();
+  if(c.length === 4){ if(m) startMonitor(c); else if(h) startHost(c); else startPlayer(c); }   // h=1 は司会として開く（持ち主の端末だけ）
   else goHome();
 }
 window.addEventListener('hashchange', () => location.reload());
