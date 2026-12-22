@@ -1038,7 +1038,7 @@ function curPts(step){ return ptsFor(step, H.n, H.top, H.dec); }
 async function freshAns(){
   try{ const s = await get(ref(db, `${roomPath(room)}/ans/${H.qid}/s${H.step}`)); ans = s.val() || {}; }catch(e){}
 }
-let busy = false;
+let busy = false, sendingPics = false;
 async function guard(fn){ if(busy) return; busy = true; try{ await fn(); } finally { busy = false; } }
 // パネルを開く（受付中なら先に締め切る）
 function openPanel(i){ return guard(async () => {
@@ -1116,11 +1116,13 @@ $('hReveal').onclick = () => guard(async () => {
   if(H.phase === 'judging') patch = confirmPatch();
   // 残りのマスは1枚ずつ書く（9枚まとめて送ると重くなり、通信が詰まることがあるため）
   const pcs = await piecesFor(curQ).catch(() => []);
-  $('hPhase').textContent = '写真を送っています…';
-  for(let i = 0; i < pcs.length; i++){
-    if(H.shown['p'+i] != null) continue;
-    try{ await set(ref(db, roomPath(room) + '/state/shown/p' + i), pcs[i]); }catch(e){ saveErr(); return; }
-  }
+  sendingPics = true; renderHost();
+  try{
+    for(let i = 0; i < pcs.length; i++){
+      if(H.shown['p'+i] != null) continue;
+      try{ await set(ref(db, roomPath(room) + '/state/shown/p' + i), pcs[i]); }catch(e){ saveErr(); return; }
+    }
+  } finally { sendingPics = false; }
   patch.phase = 'reveal'; patch.answer = { title: curQ.title, artist: curQ.artist || '', note: (curQ.note || '').trim() }; patch.noteSel = noteItems(curQ.note).some(e => e.n) ? -1 : 0; patch.newIdx = -1;
   await saveH(patch);
 });
@@ -1161,6 +1163,7 @@ function renderHost(){
   const ph = $('hPhase');
   const map = { idle:['問題を選んでください','var(--st-wait)'], wait:['最初のパネルを開いてください','var(--st-wait)'], open:[`${H.step}枚目　回答受付中`,'var(--st-open)'], judging:[`${H.step}枚目　締め切り（○×を確認して確定）`,'var(--st-judge)'], closed:[`${H.step}枚目　判定確定済み`,'var(--st-done)'], reveal:['正解発表','var(--st-reveal)'] };
   const m = map[H.phase] || map.idle; ph.textContent = m[0]; ph.style.background = m[1];
+  if(sendingPics){ ph.textContent = '答えの写真を送っています…'; ph.style.background = 'var(--st-judge)'; }
   const hl = remainSec(H); if(hl != null) ph.textContent = `${H.step}枚目　回答受付中　残り ${hl}秒`;
   if(H.phase === 'closed' && (H.step || 0) >= (H.n || 0) && !Object.keys(H.results || {}).length) ph.textContent = `${H.n}枚目まで正解者なし（0点）。「答えを発表」→「次の問題へ」`;
   if(H.qid && curQ && !curQ.img) $('hQSub').textContent = '';
