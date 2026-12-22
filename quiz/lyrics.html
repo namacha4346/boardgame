@@ -395,7 +395,7 @@
       <div class="phase" id="hPhase">問題を選んでください</div>
       <button class="btn primary" id="hMain">次の問題を出す</button>
       <div id="hJudgeSlot"></div>
-      <div class="hidden" id="hNoteRow" style="margin-top:10px"><div class="muted" id="hNoteHint">番号を押すと、その解説だけがモニターに大きく出ます</div><div class="nbtns" id="hNoteBtns"></div></div>
+      <div class="hidden" id="hNoteRow" style="margin-top:10px"><div class="muted" id="hNoteHint" style="margin-bottom:6px">解説は司会の画面とスマホだけに出ます。モニターには出ないので、読み上げて説明してください。</div><div class="pnote" id="hNoteBtns"></div></div>
       <div class="row" style="align-items:center; margin-bottom:8px">
         <div style="flex:2"><b id="hQTitle">―</b> <span class="muted" id="hQSub"></span></div>
         <div class="ptsNow" id="hPts" style="text-align:right"></div>
@@ -1045,13 +1045,7 @@ function renderHost(){
   renderMain(canOpen, rv);
   const hasNote = H.phase === 'reveal' && H.answer && H.answer.note;
   $('hNoteRow').classList.toggle('hidden', !hasNote);
-  if(hasNote){
-    const items = noteItems(H.answer.note).filter(e => e.n), sel = noteSelOf(H);
-    $('hNoteHint').textContent = items.length ? '番号を押すと、その解説だけがモニターに大きく出ます（もう一度押すとパネルに戻ります）' : '解説をモニターに出すか選べます';
-    $('hNoteBtns').innerHTML = items.map(e => `<button class="btn${sel === e.n ? ' on' : ''}" data-n="${e.n}">${e.n} ${esc(e.w)}</button>`).join('')
-      + `<button class="btn wide${sel === 0 ? ' on' : ''}" data-n="0">解説をまとめて出す</button>`
-      + `<button class="btn wide${sel === -1 ? ' on' : ''}" data-n="-1">パネルと答えに戻す</button>`;
-  }
+  if(hasNote) $('hNoteBtns').innerHTML = '<div class="nHead">解説</div>' + noteHTML(H.answer.note);
   renderRank(); renderAns(); renderQList(); renderNote();
 }
 // 次に押すボタンを1つだけ大きく出す（中身は下の各ボタンと同じ動き）
@@ -1250,7 +1244,7 @@ function renderMonitor(){
   else ae.classList.remove('on');
   const ne = $('mNote'), nt = M.phase === 'reveal' && M.answer && M.answer.note ? M.answer.note : '';
   const sel = nt ? noteSelOf(M) : -1, one = sel > 0 ? noteItems(nt).find(e => e.n === sel) : null;
-  const non = !!nt && (sel === 0 || !!one);
+  const non = false;   // 解説はモニターに出さない（司会が口頭で説明する）
   ne.parentNode.classList.toggle('noted', non); ne.classList.toggle('on', non);
   if(non){
     const key = sel + '|' + nt;
