@@ -31,7 +31,7 @@
   .btn:disabled{opacity:.4; cursor:default}
   .row{display:flex; gap:8px; flex-wrap:wrap}
   .row > *{flex:1}
-  input[type=text], textarea{font:inherit; width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink)}
+  input[type=text], input[type=password], textarea{font:inherit; width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink)}
   textarea{min-height:150px; font-family:ui-monospace,Menlo,monospace; font-size:12px}
   .hidden{display:none !important}
   .dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#aaa; margin-right:6px; vertical-align:middle}
@@ -169,8 +169,8 @@
   body.pl h1 .muted{text-shadow:none}
   body.pl h2{color:#ffe9a8; letter-spacing:.04em}
   body.pl .card{background:rgba(20,14,52,.78); border:1px solid rgba(255,214,102,.35); box-shadow:0 0 24px rgba(120,90,255,.18)}
-  body.pl input[type=text], body.pl textarea{background:rgba(255,255,255,.08); color:#fff; border:2px solid rgba(255,214,102,.55)}
-  body.pl input[type=text]::placeholder, body.pl textarea::placeholder{color:rgba(255,255,255,.45)}
+  body.pl input[type=text], body.pl input[type=password], body.pl textarea{background:rgba(255,255,255,.08); color:#fff; border:2px solid rgba(255,214,102,.55)}
+  body.pl input[type=password]::placeholder, body.pl input[type=text]::placeholder, body.pl textarea::placeholder{color:rgba(255,255,255,.45)}
   body.pl .btn{background:rgba(255,255,255,.12); color:#fff}
   body.pl .btn.primary{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700; box-shadow:0 4px 0 #a86a00, 0 0 18px rgba(255,190,60,.45); text-shadow:0 1px 0 rgba(255,255,255,.4)}
   body.pl .btn.primary:active{transform:translateY(3px); box-shadow:0 1px 0 #a86a00}
