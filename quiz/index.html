@@ -55,6 +55,16 @@
   #bigBtn:disabled{filter:grayscale(.85) brightness(.85); cursor:default}
   #bigBtn.first{animation:pulse .8s ease-in-out infinite}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+  /* 回答者のスマホに出す問題文（答えは出さない） */
+  .pQ{border-radius:12px; padding:10px 14px 12px; margin:0 0 6px; background:rgba(0,0,0,.04); border:1px solid var(--line)}
+  .pQNo{font-size:12px; font-weight:800; letter-spacing:.08em; color:var(--sub); margin-bottom:4px}
+  .pQText{font-size:19px; font-weight:700; line-height:1.55; max-height:8.2em; overflow-y:auto; word-break:break-word}
+  .pQText .caret{display:inline-block; width:.09em; height:1em; background:currentColor; margin-left:.05em; vertical-align:-.12em; animation:blink 1s steps(1) infinite}
+  .pQImg img{display:block; max-width:100%; max-height:30dvh; margin:6px auto 0; border-radius:8px; object-fit:contain}
+  .pQNote{font-size:14px; color:var(--sub); margin-top:4px}
+  #player.hasQ .msg{min-height:44px; margin:10px 0 8px; font-size:18px}
+  #player.hasQ .bigwrap{padding:4px 0 14px}
+  #player.hasQ #bigBtn{width:min(62vw,280px,36dvh); height:min(62vw,280px,36dvh); font-size:30px}
   .scoreline{display:flex; gap:6px; justify-content:center; flex-wrap:wrap}
   .chip{font-size:13px; padding:4px 10px; border-radius:999px; color:#fff; font-weight:700; white-space:nowrap}
   .chip b{display:inline-block; margin-left:.5em; padding-left:.5em; border-left:1.5px solid rgba(255,255,255,.65); font-size:15px; font-weight:900}
@@ -179,6 +189,10 @@
   body.pl .curq{background:rgba(255,255,255,.06); border:1px solid rgba(255,214,102,.2)}
   body.pl .teamPick{box-shadow:inset 0 2px 0 rgba(255,255,255,.3), 0 3px 0 rgba(0,0,0,.35)}
   body.pl .teamPick.sel{border-color:#ffd666; box-shadow:0 0 0 3px rgba(255,214,102,.35), 0 0 16px rgba(255,214,102,.45)}
+  body.pl .pQ{background:rgba(20,14,52,.82); border:1px solid rgba(255,214,102,.45); box-shadow:0 0 18px rgba(120,90,255,.2)}
+  body.pl .pQNo{color:#ffe9a8}
+  body.pl .pQText{color:#fff}
+  body.pl .pQNote{color:#c9c2e8}
   body.pl .msg{color:#ffd666; text-shadow:0 0 10px rgba(255,214,102,.5)}
   body.pl #bigBtn{border:4px solid rgba(255,214,102,.8); box-shadow:0 10px 0 rgba(0,0,0,.45), 0 0 30px rgba(255,214,102,.3); text-shadow:0 2px 0 rgba(0,0,0,.3)}
   body.pl .chip{box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
@@ -307,6 +321,7 @@
         <button class="btn" id="pChange" style="padding:6px 10px; font-size:12px; margin-left:6px">変更</button></span>
     </div>
     <div class="msg" id="pMsg">司会の合図を待っています</div>
+    <div class="pQ hidden" id="pQ"><div class="pQNo" id="pQNo"></div><div class="pQText" id="pQText"></div><div class="pQImg" id="pQImg"></div></div>
     <div class="bigwrap"><button id="bigBtn" disabled>押す！</button></div>
     <div class="scoreline" id="pScores"></div>
     <div class="muted" style="text-align:center; margin-top:10px" id="pSync"></div>

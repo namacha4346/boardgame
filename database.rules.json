@@ -75,6 +75,9 @@
         "qs": {
           ".read": "auth != null && (root.child('rooms/' + $room + '/owner').val() === auth.uid || root.child('rooms/' + $room + '/mon/' + auth.uid).exists())"
         },
+        "pqm": {
+          ".read": "auth != null"
+        },
         "media": {
           ".read": "auth != null && (root.child('rooms/' + $room + '/owner').val() === auth.uid || root.child('rooms/' + $room + '/mon/' + auth.uid).exists())"
         }

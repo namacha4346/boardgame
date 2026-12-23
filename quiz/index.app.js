@@ -230,6 +230,33 @@ const loadMe = () => { if(TEST_TAB){ try{ return JSON.parse(sessionStorage.getIt
 const saveMe = m => { if(TEST_TAB){ try{ sessionStorage.setItem('hy.tme', JSON.stringify(m)); }catch(e){} } else LS.set('me', m); };
 let me = loadMe();
 let myPressRound = null;
+let pImg = null, pImgOk = true;   // いまの問題の画像 {id,url}、画像を読めるか
+
+// ----- 回答者のスマホに出す問題文（モニターと同じ速さで1文字ずつ。押されたらモニターと同じところで止まる）-----
+function renderPQ(){
+  const box = $('pQ'); if(!box || $('player').classList.contains('hidden')) return;
+  const q = S && S.pq && S.pq.id ? S.pq : null;
+  $('player').classList.toggle('hasQ', !!q);
+  box.classList.toggle('hidden', !q);
+  if(!q){ if(box.dataset.k!=='none'){ box.dataset.k='none'; $('pQText').textContent=''; $('pQImg').innerHTML=''; } return; }
+  const chars = [...(q.text||'')], n = revealCount(S.rv, q.text, S.speed);
+  const paused = !!(S.rv && S.rv.paused!=null);
+  const imgKey = q.type==='image' ? (pImg && pImg.id===q.id ? 'img' : (pImgOk ? 'wait' : 'no')) : '';
+  const k = q.id+':'+n+':'+paused+':'+imgKey+':'+(S.round||0);
+  if(box.dataset.k===k) return;
+  box.dataset.k = k;
+  $('pQNo').textContent = '第'+((Number(S.qi)||0)+1)+'問' + (q.type==='image' ? '　🖼 画像' : q.type==='audio' ? '　🎵 音' : '');
+  const t = $('pQText'); t.textContent = chars.slice(0,n).join('');
+  if(n < chars.length && !paused){ const c=document.createElement('span'); c.className='caret'; t.appendChild(c); }
+  t.classList.toggle('hidden', !chars.length);
+  t.scrollTop = t.scrollHeight;
+  const im = $('pQImg');
+  if(q.type==='image'){
+    if(imgKey==='img'){ const cur = im.querySelector('img'); if(!cur || cur.dataset.id!==q.id){ im.innerHTML=''; const e=document.createElement('img'); e.src=pImg.url; e.alt='問題の画像'; e.dataset.id=q.id; im.appendChild(e); } }
+    else { im.innerHTML=''; const m=document.createElement('div'); m.className='pQNote'; m.textContent = imgKey==='wait' ? '画像を読み込み中…' : '画像はモニターを見てください'; im.appendChild(m); }
+  } else if(q.type==='audio'){ im.innerHTML=''; const m=document.createElement('div'); m.className='pQNote'; m.textContent='会場に流れる音を聞いてください'; im.appendChild(m); }
+  else im.innerHTML='';
+}
 
 function teamsShown(){
   if(S && Array.isArray(S.teams)) return S.teams.slice(0, S.nTeams||4);
@@ -239,6 +266,10 @@ function startJoin(){
   show('join'); $('jCode').textContent = '部屋 '+room;
   $('nameInput').value = me.name||'';
   onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); renderPicks(); renderPlayer(); });
+  // いまの問題の画像（Firebase のルールを貼る前は読めないので、そのときは「モニターを見てください」と出す）
+  onValue(ref(db,'rooms/'+room+'/pqm'), s => { const v = s.val(); pImg = v && typeof v.url==='string' && /^data:image\/(jpeg|png|gif|webp);base64,/.test(v.url) ? { id: String(v.id||''), url: v.url } : null; pImgOk = true; renderPQ(); },
+    () => { pImg = null; pImgOk = false; renderPQ(); });
+  setInterval(renderPQ, 100);
   renderPicks(); validateJoin();
   const resync = () => syncClock().then(b => { if(b && !$('player').classList.contains('hidden')) writeMe(); renderPlayer(); });
   resync();
@@ -260,7 +291,7 @@ function writeMe(){
 }
 $('joinBtn').onclick = () => {
   me.name = $('nameInput').value.trim().slice(0,12); saveMe(me); audio();
-  writeMe(); show('player'); renderPlayer();
+  writeMe(); show('player'); renderPlayer(); renderPQ();
 };
 $('pChange').onclick = () => { remove(ref(db,'rooms/'+room+'/players/'+myId)).catch(()=>{}); show('join'); renderPicks(); };
 
@@ -346,7 +377,7 @@ async function startHost(){
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.tts==null) H.tts = true;
   syncClock();
-  onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); renderQList(); renderCur(); });
+  onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
   onValue(ref(db,'rooms/'+room+'/monitors'), s => { monitorsOn = Object.keys(s.val()||{}).length; renderMonState(); });
   const ml = monLink(room); $('hMonLink').textContent = ml;
   $('tMon').href = ml; $('tPlayer').href = location.href.split('#')[0] + '#c=' + room + '&p=1';
@@ -357,7 +388,29 @@ async function startHost(){
   // 古い押し記録を片付け（前の問題）
   renderHost(); save();
 }
-function save(){ set(stateRef(), H).catch(()=>{}); }
+// 回答者のスマホに出す「いまの問題」（問題文と種類だけ。答えは入れない）。部屋の状態 state に入れるので誰でも読める
+function pubQ(){
+  const q = H && H.qi>=0 ? Q[H.qi] : null;
+  if(!q) return null;
+  return { id: String(q.id||''), type: q.type==='image'||q.type==='audio' ? q.type : 'text', text: String(q.text||'').slice(0,400) };
+}
+// 画像の問題は、その画像だけを pqm（いまの問題の画像）に写す。問題リストと他の画像は合言葉がないと読めないまま
+let pqmFor;   // pqm に今入っている問題のid（'' ＝空）
+async function syncPqm(){
+  const q = H && H.qi>=0 ? Q[H.qi] : null;
+  const want = q && q.type==='image' && q.hasMedia ? String(q.id) : '';
+  if(want === pqmFor) return;
+  pqmFor = want;
+  const r = ref(db,'rooms/'+room+'/pqm');
+  if(!want){ remove(r).catch(()=>{}); return; }
+  try{
+    const m = await get(ref(db,'rooms/'+room+'/media/'+want));
+    if(pqmFor !== want) return;   // 待っている間に次の問題へ進んだ
+    if(m.exists()) await set(r, { id: want, url: m.val() }); else await remove(r);
+  }catch(e){ if(pqmFor === want) pqmFor = undefined; }
+}
+const samePq = (a,b) => JSON.stringify(a||null) === JSON.stringify(b||null);
+function save(){ H.pq = pubQ(); set(stateRef(), H).catch(()=>{}); syncPqm(); }
 
 function listenBuzz(){
   if(buzzUnsub) buzzUnsub();
