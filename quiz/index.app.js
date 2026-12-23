@@ -377,7 +377,7 @@ async function startHost(){
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.tts==null) H.tts = true;
   syncClock();
-  onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
+  onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); qLoaded = true; renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
   onValue(ref(db,'rooms/'+room+'/monitors'), s => { monitorsOn = Object.keys(s.val()||{}).length; renderMonState(); });
   const ml = monLink(room); $('hMonLink').textContent = ml;
   $('tMon').href = ml; $('tPlayer').href = location.href.split('#')[0] + '#c=' + room + '&p=1';
@@ -410,7 +410,8 @@ async function syncPqm(){
   }catch(e){ if(pqmFor === want) pqmFor = undefined; }
 }
 const samePq = (a,b) => JSON.stringify(a||null) === JSON.stringify(b||null);
-function save(){ H.pq = pubQ(); set(stateRef(), H).catch(()=>{}); syncPqm(); }
+let qLoaded = false;   // 問題リストを読み終えるまでは「いまの問題」を書き換えない（司会画面を開き直したとき、回答者の問題文が一瞬消えないように）
+function save(){ if(qLoaded) H.pq = pubQ(); set(stateRef(), H).catch(()=>{}); if(qLoaded) syncPqm(); }
 
 function listenBuzz(){
   if(buzzUnsub) buzzUnsub();
