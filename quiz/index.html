@@ -103,6 +103,11 @@
   .seg button.on{background:var(--ink); color:var(--bg)}
   .curq{font-size:15px; line-height:1.6; background:var(--bg); border-radius:10px; padding:10px; min-height:44px; white-space:pre-wrap}
   .curq .rest{opacity:.35}
+  .jans{margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg); border:2px solid #f2a91c}
+  .jansHead{font-size:13px; font-weight:700; opacity:.8}
+  .jansHead span{font-weight:400; margin-left:6px}
+  .jansText{font-size:clamp(24px,6.5vw,32px); font-weight:800; line-height:1.3; word-break:break-word; margin-top:2px}
+  .jans .curnote{margin-top:8px}
   .curnote{margin-top:8px; padding:8px 10px; border-radius:10px; border-left:4px solid var(--st-done, #3fb27f); background:var(--bg); font-size:14px; line-height:1.6; white-space:pre-wrap}
 
   /* モニター画面（会場に映す） */
@@ -199,6 +204,8 @@
   body.pl .qrow button, body.pl .sc button, body.pl .seg button{background:rgba(255,255,255,.12); color:#fff}
   body.pl .seg button.on{background:linear-gradient(180deg,#ffe08a,#f2a91c); color:#2a1700}
   body.pl .curq{background:rgba(255,255,255,.06); border:1px solid rgba(255,214,102,.2)}
+  body.pl .jans{background:rgba(255,214,102,.08); border-color:rgba(255,214,102,.7)}
+  body.pl .jansText{color:#ffe08a}
   body.pl .curnote{background:rgba(255,255,255,.06)}
   body.pl .teamPick{box-shadow:inset 0 2px 0 rgba(255,255,255,.3), 0 3px 0 rgba(0,0,0,.35)}
   body.pl .teamPick.sel{border-color:#ffd666; box-shadow:0 0 0 3px rgba(255,214,102,.35), 0 0 16px rgba(255,214,102,.45)}
@@ -375,8 +382,6 @@
     <div class="card" id="hCurCard">
       <div style="font-weight:700; margin-bottom:6px">いまの問題 <span class="muted" id="hCurNo"></span></div>
       <div class="curq" id="hCurQ"><span class="muted">問題リストが空のときは、押した順だけをモニターに出します</span></div>
-      <div class="muted" id="hCurA" style="margin-top:6px"></div>
-      <div class="curnote hidden" id="hCurNote"></div>
       <div class="row" style="margin-top:8px">
         <button class="btn" id="hAns">答えをモニターに出す</button>
         <button class="btn" id="hResume">続きを流す</button>
@@ -387,6 +392,11 @@
     <div class="card">
       <div style="font-weight:700; margin-bottom:6px">押した順 <span class="muted">（押した瞬間の時刻で判定）</span></div>
       <ul class="order" id="hOrder"><li class="muted">まだ誰も押していません</li></ul>
+      <div class="jans hidden" id="hJAns">
+        <div class="jansHead">答え <span id="hJAnsMon"></span></div>
+        <div class="jansText" id="hCurA"></div>
+        <div class="curnote hidden" id="hCurNote"></div>
+      </div>
       <div class="row judge" style="margin-top:10px">
         <button class="btn ok" id="hOk" disabled>⭕ 正解</button>
         <button class="btn ng" id="hNg" disabled>❌ 不正解</button>
@@ -520,6 +530,6 @@
   </section>
 </div>
 
-<script type="module" src="index.app.js?v=20261223b"></script>
+<script type="module" src="index.app.js?v=20261223c"></script>
 </body>
 </html>

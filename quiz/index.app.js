@@ -692,20 +692,23 @@ function renderCur(){
     const m=document.createElement('span'); m.className='muted';
     m.textContent = Q.length ? '「次の問題」で第'+(Math.min(H.qi+1,Q.length-1)+1)+'問を出します' : '問題リストが空のときは、押した順だけをモニターに出します';
     if(Q.length && H.qi+1>=Q.length && H.qi>=0) m.textContent='問題リストの最後まで出しました';
-    box.appendChild(m); $('hCurA').textContent='';
+    box.appendChild(m);
   } else {
     const chars=[...(q.text||'')], n=revealCount(H.rv, q.text, H.speed);
     const icon = q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'';
     const a=document.createElement('span'); a.textContent = icon + chars.slice(0,n).join('');
     const b=document.createElement('span'); b.className='rest'; b.textContent = chars.slice(n).join('');
     box.append(a,b);
-    $('hCurA').textContent = '答え：' + (q.answer||'（未入力）') + (H.showAns ? '　［モニターに表示中］' : '');
+    $('hCurA').textContent = q.answer || '（答えが入っていません）';
   }
   // 解説は司会画面だけ。正解が出たか、答えをモニターに出したあとに見せる（モニターと回答者のスマホには出さない）
   const done = q && (H.showAns || (H.phase==='closed' && H.result!=null));
   const note = done ? String(q.note||'').trim() : '';
   $('hCurNote').textContent = note ? '解説：' + note : '';
   $('hCurNote').classList.toggle('hidden', !note);
+  // 答えは、正解・不正解ボタンのすぐ上に大きく出す（司会画面だけ）
+  $('hJAns').classList.toggle('hidden', !q);
+  $('hJAnsMon').textContent = q && H.showAns ? '［モニターに表示中］' : '';
   const paused = !!(H.rv && H.rv.paused!=null && !H.rv.full);
   $('hAns').disabled = !q; $('hAns').textContent = H.showAns ? '答えを隠す' : '答えをモニターに出す';
   $('hResume').disabled = !(q && paused && !H.answerer && H.phase==='open');
