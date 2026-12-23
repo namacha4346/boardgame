@@ -701,6 +701,11 @@ function renderCur(){
     box.append(a,b);
     $('hCurA').textContent = '答え：' + (q.answer||'（未入力）') + (H.showAns ? '　［モニターに表示中］' : '');
   }
+  // 解説は司会画面だけ。正解が出たか、答えをモニターに出したあとに見せる（モニターと回答者のスマホには出さない）
+  const done = q && (H.showAns || (H.phase==='closed' && H.result!=null));
+  const note = done ? String(q.note||'').trim() : '';
+  $('hCurNote').textContent = note ? '解説：' + note : '';
+  $('hCurNote').classList.toggle('hidden', !note);
   const paused = !!(H.rv && H.rv.paused!=null && !H.rv.full);
   $('hAns').disabled = !q; $('hAns').textContent = H.showAns ? '答えを隠す' : '答えをモニターに出す';
   $('hResume').disabled = !(q && paused && !H.answerer && H.phase==='open');
@@ -740,7 +745,7 @@ async function shrinkImage(file){
 }
 $('qAdd').onclick = async () => {
   $('qErr').textContent='';
-  const text=$('qText').value.trim(), answer=$('qAnswer').value.trim(), yomi=$('qYomi').value.trim(), f=$('qFile').files[0];
+  const text=$('qText').value.trim(), answer=$('qAnswer').value.trim(), yomi=$('qYomi').value.trim(), note=$('qNote').value.trim().slice(0,600), f=$('qFile').files[0];
   if(qType==='text' && !text){ $('qErr').textContent='問題文を入れてください'; return; }
   if(qType!=='text' && !f){ $('qErr').textContent = qType==='image' ? '画像を選んでください' : '音のファイルを選んでください'; return; }
   const btn=$('qAdd'); btn.disabled=true; btn.textContent='追加中…';
@@ -751,8 +756,8 @@ $('qAdd').onclick = async () => {
       if(media.length > 8*1024*1024){ throw new Error('big'); }
       if(prepMode) await pmPut(id, media); else await set(ref(db,'rooms/'+room+'/media/'+id), media);
     }
-    Q.push({ id, type:qType, text, answer, yomi, hasMedia: !!media }); saveQ();
-    $('qText').value=''; $('qAnswer').value=''; $('qYomi').value=''; $('qFile').value=''; $('qFileInfo').textContent='';
+    Q.push({ id, type:qType, text, answer, yomi, note, hasMedia: !!media }); saveQ();
+    $('qText').value=''; $('qAnswer').value=''; $('qYomi').value=''; $('qNote').value=''; $('qFile').value=''; $('qFileInfo').textContent='';
   }catch(e){
     $('qErr').textContent = e && e.message==='big' ? 'ファイルが大きすぎます（音は5MBくらいまで）。短く切ったものを使ってください' : prepMode ? 'この端末に保存できませんでした（容量がいっぱいか、プライベートブラウズでは保存できないことがあります）' : '追加できませんでした。もう一度試してください';
   }
@@ -781,7 +786,7 @@ $('qSample').onclick = () => {
 $('qBulkAdd').onclick = () => {
   const lines = $('qBulk').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   let n=0;
-  for(const l of lines){ const [t,a,y] = l.split(/\t|｜|\|/); if(!t || !t.trim()) continue; Q.push({ id:newId(), type:'text', text:t.trim(), answer:(a||'').trim(), yomi:(y||'').trim(), hasMedia:false }); n++; }
+  for(const l of lines){ const [t,a,y,...rest] = l.split(/\t|｜|\|/); if(!t || !t.trim()) continue; const note = rest.join('｜').trim().slice(0,600); Q.push({ id:newId(), type:'text', text:t.trim(), answer:(a||'').trim(), yomi:(y||'').trim(), note, hasMedia:false }); n++; }
   if(n){ saveQ(); $('qBulk').value=''; $('qBulkAdd').textContent=n+'問追加しました'; setTimeout(()=>$('qBulkAdd').textContent='まとめて追加',2000); }
 };
 function renderQList(){
@@ -800,7 +805,7 @@ function renderQList(){
     const row=document.createElement('div'); row.className='qrow'+(H && i===H.qi?' cur':'');
     const n=document.createElement('span'); n.className='qn'; n.textContent=i+1;
     const t=document.createElement('span'); t.className='qt'; t.textContent=(q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'')+(q.text||'（問題文なし）');
-    const a=document.createElement('span'); a.className='qa'; a.textContent=q.answer||'';
+    const a=document.createElement('span'); a.className='qa'; a.textContent=(q.answer||'') + (String(q.note||'').trim() ? '　📝' : ''); if(String(q.note||'').trim()) a.title='解説：'+q.note;
     const go=document.createElement('button'); go.textContent='出す'; go.onclick=()=>startQuestion(i);
     const up=document.createElement('button'); up.textContent='↑'; up.disabled=i===0;
     up.onclick=()=>{ [Q[i-1],Q[i]]=[Q[i],Q[i-1]]; if(H){ if(H.qi===i) H.qi=i-1; else if(H.qi===i-1) H.qi=i; } saveQ(); if(H) save(); };
