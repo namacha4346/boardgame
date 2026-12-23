@@ -644,15 +644,23 @@ function renderHost(){
 
   const ol=$('hOrder'); ol.innerHTML='';
   if(!H.order.length){ const li=document.createElement('li'); li.className='muted'; li.textContent = H.phase==='open'?'押されるのを待っています…':'まだ誰も押していません'; ol.appendChild(li); }
+  // 押した順は2〜3列のマスで並べる（1行目：順位・番号・名前／2行目：差の秒数・状態）
   H.order.forEach((o,i)=>{
-    const li=document.createElement('li');
+    const li=document.createElement('li'); const jd=H.judged[o.pid];
+    const top=document.createElement('div'); top.className='oTop';
     const r=document.createElement('span'); r.className='rank'; r.textContent=i+1;
     const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[o.team]; c.textContent = H.mode==='solo' ? (o.team+1)+'番' : H.teams[o.team].name;
-    const n=document.createElement('span'); n.textContent=o.name; n.style.flex='1';
+    const n=document.createElement('span'); n.className='nm'; n.textContent=o.name; n.title=o.name;
+    top.append(r,c,n);
+    const sub=document.createElement('div'); sub.className='oSub';
     const d=document.createElement('span'); d.className='dt'; d.textContent = i===0 ? '一番乗り' : '+'+(o.dt/1000).toFixed(2)+'秒';
-    const j=document.createElement('span'); const jd=H.judged[o.pid];
-    j.textContent = jd==='ok'?'⭕':jd==='ng'?'❌':(o.pid===H.answerer?'回答中':''); j.style.minWidth='40px'; j.style.textAlign='right';
-    li.append(r,c,n,d,j); if(jd==='ng') li.style.opacity='.5'; ol.appendChild(li);
+    const j=document.createElement('span'); j.className='st';
+    j.textContent = jd==='ok'?'⭕ 正解':jd==='ng'?'❌':(o.pid===H.answerer?'回答中':'');
+    sub.append(d,j); li.append(top,sub);
+    if(i===0) li.classList.add('first');
+    if(o.pid===H.answerer && !jd) li.classList.add('ans');
+    if(jd==='ng') li.classList.add('ng');
+    ol.appendChild(li);
   });
   $('hOk').disabled = $('hNg').disabled = !(H.phase==='open' && a);
   $('hReopen').disabled = H.phase==='idle';
