@@ -56,31 +56,46 @@ function tone(f, st, du, type='square', vol=.18){ const a=audio(); if(!a) return
   const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   g.gain.setValueAtTime(vol, a.currentTime+st); g.gain.exponentialRampToValueAtTime(.001, a.currentTime+st+du);
   o.connect(g).connect(a.destination); o.start(a.currentTime+st); o.stop(a.currentTime+st+du+.02); }
-// チャイム風の音（基音＋倍音＋1オクターブ下の音、残響つき）
-let verb=null;
-function reverb(a){ if(verb) return verb;
-  const len=Math.floor(a.sampleRate*1.5), ir=a.createBuffer(2,len,a.sampleRate);
-  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2); }
-  const cv=a.createConvolver(); cv.buffer=ir; const g=a.createGain(); g.gain.value=.22; cv.connect(g).connect(a.destination);
+// クイズ番組風の効果音を、その場で作る（音源ファイルは使わない）
+let master=null, verb=null;
+function bus(a){ // 音が重なっても割れないよう、まとめて軽く圧縮してから出す
+  if(master) return master;
+  const c=a.createDynamicsCompressor(); c.threshold.value=-10; c.knee.value=6; c.ratio.value=4; c.attack.value=.003; c.release.value=.15;
+  c.connect(a.destination); return master=c; }
+function reverb(a){ if(verb) return verb; // ごく短い残響（スタジオの響き程度）
+  const len=Math.floor(a.sampleRate*.6), ir=a.createBuffer(2,len,a.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4); }
+  const cv=a.createConvolver(); cv.buffer=ir; const g=a.createGain(); g.gain.value=.12; cv.connect(g).connect(bus(a));
   return verb=cv; }
-function bell(f, st, du, vol=.3, chord=[1]){ const a=audio(); if(!a) return;
-  const t=a.currentTime+st, out=a.createGain(); out.gain.value=vol*.85;
-  out.connect(a.destination); out.connect(reverb(a));
-  chord.forEach((r,ci)=>{ const fr=f*r, cv=ci?.45:1;
-    [[.5,.2],[1,1],[2,.35],[3,.12],[4.2,.05]].forEach(([m,v])=>{
-      const o=a.createOscillator(), g=a.createGain(); o.type='sine'; o.frequency.value=fr*m;
-      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v*cv,t+.006);
-      g.gain.exponentialRampToValueAtTime(.0001,t+du/(m>1?m*.7:1));
-      o.connect(g).connect(out); o.start(t); o.stop(t+du+.05); }); });
+// 正解のチャイム1音（電子チャイム：基音＋倍音＋やわらかい矩形波を少し。立ち上がりは速く、余韻は du 秒）
+function chime(f, st, du, vol=.32){ const a=audio(); if(!a) return;
+  const t=a.currentTime+st, out=a.createGain(); out.gain.value=vol;
+  out.connect(bus(a)); out.connect(reverb(a));
+  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=f*4; lp.connect(out);
+  [['sine',1,1],['sine',2,.28],['sine',3,.1],['square',1,.07]].forEach(([type,m,v])=>{
+    const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f*m;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.004);
+    g.gain.exponentialRampToValueAtTime(.0001,t+du/(m>1?m*.8:1));
+    o.connect(g).connect(lp); o.start(t); o.stop(t+du+.05); });
 }
-const PIN=[1,.5], PON=[1,.5];   // 和音（元の音＋1オクターブ下）
+// 不正解のブザー1回（低い音を2つ少しずらして重ね、ビリビリした濁りを出す。鳴っている間は音量一定）
+function buzzer(st, du, vol=.26){ const a=audio(); if(!a) return;
+  const t=a.currentTime+st, out=a.createGain();
+  out.gain.setValueAtTime(0.0001,t); out.gain.exponentialRampToValueAtTime(vol,t+.008);
+  out.gain.setValueAtTime(vol,t+du-.03); out.gain.exponentialRampToValueAtTime(.0001,t+du);
+  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2200; lp.Q.value=.7;
+  lp.connect(out).connect(bus(a));
+  [['square',147,.55],['square',156,.45],['sawtooth',73.5,.35]].forEach(([type,f,v])=>{
+    const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f; g.gain.value=v;
+    o.connect(g).connect(lp); o.start(t); o.stop(t+du+.02); });
+}
 const sfx = {
   buzz(){ if(soundOn){ tone(1046,0,.14); tone(1318,.12,.35); } },
   press(){ tone(880,0,.12,'triangle',.22); },
-  ok(){ if(soundOn){ // ピンポン ピンポン ピンポーン
-    [0,.22].forEach(t=>{ bell(1319,t,.3,.3,PIN); bell(1047,t+.1,.35,.3,PON); });
-    bell(1319,.46,.5,.32,PIN); bell(1047,.62,1.8,.36,PON); } },
-  ng(){ if(soundOn){ tone(220,0,.5,'sawtooth',.18); tone(207,0,.5,'sawtooth',.12); } },
+  ok(){ if(soundOn){ // ピンポンピンポーン（高い音→3度下の音を2回。最後の「ポーン」は長く伸ばす）
+    chime(1319,0,.28); chime(1047,.13,.3); chime(1319,.28,.28); chime(1047,.41,1.5,.36); } },
+  ng(){ if(soundOn){ // ブッブー（短いブザーのあと、長いブザー）
+    buzzer(0,.14); buzzer(.22,.75); } },
   open(){ if(soundOn) tone(660,0,.1,'sine',.18); }
 };
 
