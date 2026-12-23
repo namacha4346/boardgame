@@ -67,25 +67,16 @@ function reverb(a){ if(verb) return verb; // ごく短い残響（スタジオ�
   for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4); }
   const cv=a.createConvolver(); cv.buffer=ir; const g=a.createGain(); g.gain.value=.12; cv.connect(g).connect(bus(a));
   return verb=cv; }
-// 正解のチャイム1音（エレピ風の明るい音色を和音で重ねる：根音＋長3度＋5度＋1オクターブ上のきらめき。
-// 各音は少しずらした2本を重ねて広がりを出す。低い音は足さない＝鐘っぽくしない。余韻は du 秒）
-function chime(f, st, du, vol=.3){ const a=audio(); if(!a) return;
+// 正解のチャイム1音（電子音：矩形波の和音。根音＋長3度＋5度を、少しずらした2本ずつで重ねる。
+// 前より1オクターブ高い。低い音は足さない。余韻は du 秒）
+function chime(f, st, du, vol=.2){ const a=audio(); if(!a) return;
   const t=a.currentTime+st, out=a.createGain(); out.gain.value=vol;
   out.connect(bus(a)); out.connect(reverb(a));
-  const hp=a.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=200; hp.connect(out); // 1:1 のFMで出る低い成分（直流）を切る
-  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=Math.min(16000, f*7); lp.connect(hp);
-  const voice = (fr, v, d, idx) => [-5, 5].forEach(cents => { // ±5セントずらした2本
-    const ff = fr*Math.pow(2, cents/1200);
-    const c=a.createOscillator(), m=a.createOscillator(), mg=a.createGain(), g=a.createGain();
-    c.type='sine'; c.frequency.value=ff; m.type='sine'; m.frequency.value=ff; // 1:1 のFM＝倍音の多い明るい音
-    mg.gain.setValueAtTime(ff*idx, t); mg.gain.exponentialRampToValueAtTime(ff*idx*.15, t+d*.5);
-    m.connect(mg).connect(c.frequency);
-    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v*.5,t+.004); g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    c.connect(g).connect(lp); [c,m].forEach(o=>{ o.start(t); o.stop(t+d+.05); }); });
-  voice(f, 1, du, 1.6);                  // 根音
-  voice(f*1.2599, .55, du*.9, 1.2);      // 長3度
-  voice(f*1.4983, .5, du*.9, 1.2);       // 5度
-  voice(f*2, .22, du*.45, .6);           // 1オクターブ上（キラッと）
+  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=9000; lp.connect(out); // 耳に痛い高すぎる成分だけ切る
+  [[1,1],[1.2599,.6],[1.4983,.55]].forEach(([r,v]) => [-4, 4].forEach(cents => {
+    const o=a.createOscillator(), g=a.createGain(); o.type='square'; o.frequency.value=f*r*Math.pow(2, cents/1200);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v*.5,t+.003); g.gain.exponentialRampToValueAtTime(.0001,t+du);
+    o.connect(g).connect(lp); o.start(t); o.stop(t+du+.05); }));
 }
 // 不正解のブザー1回（低い音を2つ少しずらして重ね、ビリビリした濁りを出す。鳴っている間は音量一定）
 function buzzer(st, du, vol=.26){ const a=audio(); if(!a) return;
@@ -102,7 +93,7 @@ const sfx = {
   buzz(){ if(soundOn){ tone(1046,0,.14); tone(1318,.12,.35); } },
   press(){ tone(880,0,.12,'triangle',.22); },
   ok(){ if(soundOn){ // ピンポンピンポーン（高い和音→3度下の和音を2回。最後の「ポーン」は長く伸ばす）
-    chime(1319,0,.3); chime(1047,.13,.32); chime(1319,.28,.3); chime(1047,.41,1.6,.34); } },
+    chime(2637,0,.26); chime(2093,.13,.28); chime(2637,.28,.26); chime(2093,.41,1.3,.22); } },
   ng(){ if(soundOn){ // ブッブー（短いブザーのあと、長いブザー）
     buzzer(0,.14); buzzer(.22,.75); } },
   open(){ if(soundOn) tone(660,0,.1,'sine',.18); }
