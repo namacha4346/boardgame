@@ -772,7 +772,7 @@ function renderNote(){
 function renderQList(){
   $('qList').innerHTML = Q.length ? Q.map((q,i) => {
     const cur = H && q.id === H.qsrc;
-    return `<div class="qrow${cur?' cur':''}${q.used && !cur?' done':''}"><span class="qn">${i+1}</span><span class="qt">${esc(q.title)}</span>
+    return `<div class="qrow${cur?' cur':''}${q.used && !cur && !prepMode?' done':''}"><span class="qn">${i+1}</span><span class="qt">${esc(q.title)}</span>
       ${isImg(q.img) ? `<img class="qimg" src="${q.img}" alt="">` : '<span class="qp">写真なし</span>'}<button class="btn sm" data-edit="${i}">編集</button>${prepMode ? '' : `<button class="btn sm" data-start="${i}">出題</button>`}</div>`;
   }).join('') : '<div class="muted">まだ問題がありません</div>';
 }
