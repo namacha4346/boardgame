@@ -13,6 +13,7 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp }
   from "./vendor/firebase-database.js";
+import { unlockPrep } from "./preplock.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -911,10 +912,13 @@ function placeQ(toPrep){
 function renderPrepLine(){
   $('prepLine').textContent = Q.length ? `問題リスト：${Q.length}問（部屋を作るとそのまま使えます）` : 'まだ問題がありません。部屋を作る前に準備しておけます。';
 }
-function openPrep(){
+async function openPrep(){
   history.replaceState(null, '', baseUrl() + '#prep=1');
-  placeQ(true); show('prep'); renderQList();
-  window.scrollTo(0, 0);
+  show('prep'); window.scrollTo(0, 0);
+  $('prepMake').classList.add('hidden');
+  if(!(await unlockPrep($('prepLock')))) return;   // パスワード（preplock.js）
+  $('prepMake').classList.remove('hidden');
+  placeQ(true); renderQList();
 }
 $('prepOpen').onclick = openPrep;
 $('prepBack').onclick = () => goHome();

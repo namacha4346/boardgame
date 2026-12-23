@@ -15,6 +15,7 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp }
   from "./vendor/firebase-database.js";
+import { unlockPrep } from "./preplock.js";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)'];
 const SETTLE_MS = 350;   // 最初に押されてから回答者を確定するまでの待ち時間（遅れて届く「実はもっと早い押し」を待つ）
@@ -771,12 +772,16 @@ function renderPrepLine(){
   const n = prepList().length;
   $('prepLine').textContent = n ? '準備した問題：'+n+'問（新しい部屋を作ると最初から入ります）' : 'まだ準備した問題はありません。部屋を作る前に準備しておけます。';
 }
-function openPrep(){
+async function openPrep(){
   history.replaceState(null, '', location.href.split('#')[0] + '#prep=1');
+  show('prep'); window.scrollTo(0, 0);
+  $('prepMake').classList.add('hidden');
+  if(!(await unlockPrep($('prepLock')))) return;   // パスワード（preplock.js）
+  $('prepMake').classList.remove('hidden');
   prepMode = true; Q = prepList();
   $('prepBox').appendChild($('qDetails').closest('.card'));
   $('qDetails').open = true;
-  show('prep'); renderQList(); window.scrollTo(0, 0);
+  renderQList();
 }
 $('prepOpen').onclick = openPrep;
 $('prepBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); location.reload(); };
