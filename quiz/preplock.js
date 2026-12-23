@@ -2,7 +2,7 @@
 // 公開リポジトリなので、パスワードそのものは書かない。PBKDF2 で作った「設定用の文字」だけを PREP_PW に入れる。
 // 静的サイトなので、これは軽い鍵（ページのコードを読める人なら外せる）。部屋の問題を守っているのは Firebase のルールのほう。
 // 形式：pbkdf2$<回数>$<salt(base64)>$<hash(base64)>。空のときは鍵なし（画面の上で設定用の文字を作れる）。
-export const PREP_PW = '';
+export const PREP_PW = 'pbkdf2$150000$Iq2rugqSLboUIjmnjfwXHA==$wblS2BKCr+X8uaQ3krGVBNSGpddmMFa7kQ5JJ93K2q4=';
 
 const OK_KEY = 'quizPrepOk';   // この端末で開けたことの印（同じサイトの4つのクイズで共通）
 const ITER = 150000;
