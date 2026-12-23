@@ -21,8 +21,8 @@ const LS = {
   set(k,v){ try{ localStorage.setItem('rs.'+k, JSON.stringify(v)); }catch(e){} },
   del(k){ try{ localStorage.removeItem('rs.'+k); }catch(e){} }
 };
-const show = id => { ['home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id !== 'monitor'); };
-const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1', h:h.get('h')==='1' }; };
+const show = id => { ['home','prep','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); document.body.classList.toggle('pl', id !== 'monitor'); };
+const readHash = () => { const h = new URLSearchParams(location.hash.slice(1)); return { c:(h.get('c')||'').toUpperCase(), m:h.get('m')==='1', p:h.get('p')==='1', h:h.get('h')==='1', prep:h.get('prep')==='1' }; };
 const validCode = c => /^[A-Z0-9]{4}$/.test(c);   // 部屋コードは英数字4文字だけ（URLに変な文字を入れられても使わない）
 const newId = () => Math.random().toString(36).slice(2,10);
 const roomPath = code => 'rooms/rs_' + code;   // 早押しボタン・歌詞パネル版の部屋とは別の場所に保存する
@@ -174,7 +174,9 @@ const stateRef = () => ref(db, roomPath(room) + '/state');
 // =====================================================================
 function goHome(){
   history.replaceState(null, '', baseUrl());
+  placeQ(false);
   show('home');
+  renderPrepLine();
   renderMyRooms(startHost);
   cleanOldRooms('').then(() => renderMyRooms(startHost));
 }
@@ -409,6 +411,7 @@ async function startHost(code){
   if(!(await ensureOwner(roomPath(code)))){ forgetRoom(code); goHome(); return; }
   touchRoom(code);
   room = code; LS.set('hostRoom', code);
+  placeQ(false);
   history.replaceState(null, '', baseUrl());
   show('host'); keepAwake();
   $('hCode').textContent = code; $('hBigCode').textContent = code;
@@ -670,12 +673,12 @@ function renderQList(){
   $('qList').innerHTML = Q.length ? Q.map((q,i) => {
     const cur = H && q.id === H.qsrc;
     return `<div class="qrow${cur?' cur':''}${q.used && !cur?' done':''}"><span class="qn">${i+1}</span><span class="qt">${esc(q.title)}</span>
-      <span class="qp">${splitPanels(q.lyric).length}枚</span><button class="btn sm" data-edit="${i}">編集</button><button class="btn sm" data-start="${i}">出題</button></div>`;
+      <span class="qp">${splitPanels(q.lyric).length}枚</span><button class="btn sm" data-edit="${i}">編集</button>${prepMode ? '' : `<button class="btn sm" data-start="${i}">出題</button>`}</div>`;
   }).join('') : '<div class="muted">まだ問題がありません</div>';
 }
 $('qList').onclick = e => {
   const b = e.target.closest('button'); if(!b) return;
-  if(b.dataset.start != null) startQuestion(+b.dataset.start);
+  if(b.dataset.start != null && !prepMode) startQuestion(+b.dataset.start);
   if(b.dataset.edit != null) openEdit(+b.dataset.edit);
 };
 function openEdit(i){
@@ -889,12 +892,38 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
 document.addEventListener('click', () => keepAwake(), true);
 $('mFs').onclick = () => { const d = document.documentElement; (d.requestFullscreen || d.webkitRequestFullscreen || (()=>{})).call(d); };
 
+
+// =====================================================================
+// 問題の準備（部屋を作る前に、問題リストを作っておく）
+// 問題リストはもともとこの端末（localStorage）に保存しているので、
+// 司会席の「問題リスト」「編集」「書き出し・読み込み」をそのまま準備画面に移して使う。
+// =====================================================================
+let prepMode = false;
+const prepCards = [$('qList').closest('.card'), $('qEdit'), $('ioText').closest('.card')].map(node => {
+  const mark = document.createComment('q-home'); node.before(mark); return { node, mark };
+});
+function placeQ(toPrep){
+  prepMode = !!toPrep;
+  prepCards.forEach(c => { if(toPrep) $('prepBox').appendChild(c.node); else c.mark.after(c.node); });
+}
+function renderPrepLine(){
+  $('prepLine').textContent = Q.length ? `問題リスト：${Q.length}問（部屋を作るとそのまま使えます）` : 'まだ問題がありません。部屋を作る前に準備しておけます。';
+}
+function openPrep(){
+  history.replaceState(null, '', baseUrl() + '#prep=1');
+  placeQ(true); show('prep'); renderQList();
+  window.scrollTo(0, 0);
+}
+$('prepOpen').onclick = openPrep;
+$('prepBack').onclick = () => goHome();
+$('prepMake').onclick = () => { if(!$('qEdit').classList.contains('hidden') && !confirm('編集中の問題があります。保存せずに部屋を作りますか？')) return; $('qEdit').classList.add('hidden'); $('makeRoom').click(); };
 // =====================================================================
 // 起動
 // =====================================================================
 function route(){
   const { c, m, h } = readHash();
   if(validCode(c)){ if(m) startMonitor(c); else if(h) startHost(c); else startPlayer(c); }   // h=1 は司会として開く（持ち主の端末だけ）
+  else if(readHash().prep) openPrep();
   else goHome();
 }
 window.addEventListener('hashchange', () => location.reload());

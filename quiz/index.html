@@ -265,6 +265,8 @@
     <div class="card">
       <h2>司会をする</h2>
       <button class="btn primary" id="makeRoom" style="width:100%">新しい部屋を作る</button>
+      <button class="btn" id="prepOpen" style="width:100%; margin-top:8px">問題を準備する（部屋を作る前でもOK）</button>
+      <div class="muted" id="prepLine" style="margin-top:6px"></div>
       <div class="muted" id="lastRoomLine" style="margin-top:8px"></div>
     </div>
     <div class="card">
@@ -274,6 +276,14 @@
     </div>
     <div class="muted" style="text-align:center"><a href="#" id="resetCfg">Firebaseの設定をやり直す</a></div>
     <div class="muted" style="text-align:center; margin-top:10px"><a href="hub.html">← クイズ一覧へ戻る</a></div>
+  </section>
+
+  <!-- 問題の準備（部屋を作る前） -->
+  <section id="prep" class="hidden">
+    <h1>問題の準備</h1>
+    <p class="muted">ここで入れた問題（画像・音も）はこの端末に保存されます。新しい部屋を作ると、最初から問題リストに入っていて、すぐ出題できます。部屋を消したり、部屋が自動で片付けられたりしても、準備した問題は消えません。</p>
+    <div id="prepBox"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="prepBack">ホームに戻る</button><button class="btn primary" id="prepMake">この問題で部屋を作る</button></div>
   </section>
 
   <!-- 参加（チーム選択） -->
@@ -377,6 +387,7 @@
       <details id="qDetails">
         <summary>問題リスト <span class="muted" id="qCount"></span></summary>
         <div id="qList" style="margin-top:8px"></div>
+        <button class="btn hidden" id="qFromPrep" style="width:100%; margin-top:8px">準備した問題を入れる</button>
         <button class="btn" id="qSample" style="width:100%; margin-top:8px">🎲 サンプル問題を入れる（12問）</button>
         <div style="font-weight:700; margin:14px 0 6px">問題を追加</div>
         <div class="seg" id="qType">
@@ -399,6 +410,7 @@
           <textarea id="qBulk" style="font-family:inherit; font-size:14px; min-height:110px"></textarea>
           <button class="btn" id="qBulkAdd" style="width:100%; margin-top:8px">まとめて追加</button>
         </details>
+        <div id="qRoomOpts">
         <div class="row" style="margin-top:12px; align-items:center">
           <span class="muted" style="flex:0 0 auto">問題文の流れる速さ</span>
           <div class="seg" id="qSpeed" style="flex:1">
@@ -411,6 +423,7 @@
         <label class="muted" style="display:flex; gap:8px; align-items:center; margin-top:6px">
           <input type="checkbox" id="qTts"> 🔊 問題文をモニターで読み上げる（押されたら止まる）
         </label>
+        </div>
       </details>
     </div>
 

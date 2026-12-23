@@ -21,12 +21,12 @@ const SETTLE_MS = 350;   // 最初に押されてから回答者を確定する�
 const $ = id => document.getElementById(id);
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem('hy.'+k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
-  set(k,v){ try{ localStorage.setItem('hy.'+k, JSON.stringify(v)); }catch(e){} },
+  set(k,v){ try{ localStorage.setItem('hy.'+k, JSON.stringify(v)); return true; }catch(e){ return false; } },
   del(k){ try{ localStorage.removeItem('hy.'+k); }catch(e){} }
 };
 const arr = x => Array.isArray(x) ? x : (x && typeof x==='object' ? Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]) : []);
 function norm(st){ if(!st || typeof st!=='object') return null; st.teams=arr(st.teams); st.order=arr(st.order); st.locked=arr(st.locked); st.judged=st.judged||{}; if(!st.teams.length) return null; return st; }
-const show = id => { ['setup','home','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); };
+const show = id => { ['setup','home','prep','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); };
 
 // ---------- 設定の読み込み ----------
 function parseConfig(text){
@@ -38,7 +38,7 @@ const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').repla
 const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
 function readHash(){
   const h = new URLSearchParams(location.hash.slice(1));
-  return { c: (h.get('c')||'').toUpperCase(), k: h.get('k'), m: h.get('m')==='1', p: h.get('p')==='1' };
+  return { c: (h.get('c')||'').toUpperCase(), k: h.get('k'), m: h.get('m')==='1', p: h.get('p')==='1', prep: h.get('prep')==='1' };
 }
 let CONFIG = FIXED_CONFIG;
 {
@@ -213,6 +213,7 @@ $('makeRoom').onclick = () => {
   const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c='';
   for(let i=0;i<4;i++) c += chars[Math.floor(Math.random()*chars.length)];
   LS.set('host.'+c, true); LS.set('lastHostRoom', c); touchRoom(c);
+  if(prepList().length) LS.set('prepFor', c); else LS.del('prepFor');   // 準備した問題を、この部屋に最初から入れる
   location.hash = 'c='+c; location.reload();
 };
 $('joinCode').onclick = () => {
@@ -328,6 +329,7 @@ async function startHost(){
     const ks = await get(ref(db,'rooms/'+room+'/secret/mkey')); MKEY = ks.val() || '';
     if(!MKEY){ MKEY = newPid() + newPid(); await set(ref(db,'rooms/'+room+'/secret/mkey'), MKEY); }
   }catch(e){ MKEY = ''; } }
+  if(LS.get('prepFor', null) === room){ LS.del('prepFor'); await addPrepToRoom(); }
   show('host'); audio();
   $('hCode').textContent = room; $('hCodeBig').textContent = room;
   const link = joinLink(room); $('hLink').textContent = link;
@@ -573,7 +575,10 @@ document.querySelectorAll('#qSpeed button').forEach(b => b.onclick = () => { H.s
 $('qAuto').onchange = () => { H.autoAns = $('qAuto').checked; save(); };
 $('qTts').onchange = () => { H.tts = $('qTts').checked; save(); };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-function saveQ(){ set(ref(db,'rooms/'+room+'/qs'), Q).catch(()=>{ $('qErr').textContent='保存できませんでした。通信を確認してください'; }); }
+function saveQ(){
+  if(prepMode){ if(!LS.set('prep', Q)) $('qErr').textContent='この端末の保存容量がいっぱいで保存できませんでした'; renderQList(); return; }
+  set(ref(db,'rooms/'+room+'/qs'), Q).catch(()=>{ $('qErr').textContent='保存できませんでした。通信を確認してください'; });
+}
 function readAsDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
 async function shrinkImage(file){
   const url = await readAsDataURL(file);
@@ -594,12 +599,12 @@ $('qAdd').onclick = async () => {
     if(f){
       media = qType==='image' ? await shrinkImage(f) : await readAsDataURL(f);
       if(media.length > 8*1024*1024){ throw new Error('big'); }
-      await set(ref(db,'rooms/'+room+'/media/'+id), media);
+      if(prepMode) await pmPut(id, media); else await set(ref(db,'rooms/'+room+'/media/'+id), media);
     }
     Q.push({ id, type:qType, text, answer, yomi, hasMedia: !!media }); saveQ();
     $('qText').value=''; $('qAnswer').value=''; $('qYomi').value=''; $('qFile').value=''; $('qFileInfo').textContent='';
   }catch(e){
-    $('qErr').textContent = e && e.message==='big' ? 'ファイルが大きすぎます（音は5MBくらいまで）。短く切ったものを使ってください' : '追加できませんでした。もう一度試してください';
+    $('qErr').textContent = e && e.message==='big' ? 'ファイルが大きすぎます（音は5MBくらいまで）。短く切ったものを使ってください' : prepMode ? 'この端末に保存できませんでした（容量がいっぱいか、プライベートブラウズでは保存できないことがあります）' : '追加できませんでした。もう一度試してください';
   }
   btn.disabled=false; btn.textContent='追加する';
 };
@@ -630,27 +635,98 @@ $('qBulkAdd').onclick = () => {
   if(n){ saveQ(); $('qBulk').value=''; $('qBulkAdd').textContent=n+'問追加しました'; setTimeout(()=>$('qBulkAdd').textContent='まとめて追加',2000); }
 };
 function renderQList(){
-  if(!H) return;
+  if(!H && !prepMode) return;
   $('qCount').textContent = Q.length ? '（'+Q.length+'問）' : '（まだありません）';
-  document.querySelectorAll('#qSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.s)===H.speed));
-  $('qAuto').checked = !!H.autoAns; $('qTts').checked = H.tts!==false;
+  $('qRoomOpts').classList.toggle('hidden', prepMode);
+  const pn = prepMode ? 0 : prepList().length;
+  $('qFromPrep').classList.toggle('hidden', !pn); $('qFromPrep').textContent = '準備した問題を入れる（'+pn+'問）';
+  if(H){
+    document.querySelectorAll('#qSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.s)===H.speed));
+    $('qAuto').checked = !!H.autoAns; $('qTts').checked = H.tts!==false;
+  }
   const box=$('qList'); box.innerHTML='';
   if(!Q.length){ box.innerHTML='<div class="muted">下のフォームから問題を追加してください</div>'; return; }
   Q.forEach((q,i)=>{
-    const row=document.createElement('div'); row.className='qrow'+(i===H.qi?' cur':'');
+    const row=document.createElement('div'); row.className='qrow'+(H && i===H.qi?' cur':'');
     const n=document.createElement('span'); n.className='qn'; n.textContent=i+1;
     const t=document.createElement('span'); t.className='qt'; t.textContent=(q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'')+(q.text||'（問題文なし）');
     const a=document.createElement('span'); a.className='qa'; a.textContent=q.answer||'';
     const go=document.createElement('button'); go.textContent='出す'; go.onclick=()=>startQuestion(i);
     const up=document.createElement('button'); up.textContent='↑'; up.disabled=i===0;
-    up.onclick=()=>{ [Q[i-1],Q[i]]=[Q[i],Q[i-1]]; if(H.qi===i) H.qi=i-1; else if(H.qi===i-1) H.qi=i; saveQ(); save(); };
+    up.onclick=()=>{ [Q[i-1],Q[i]]=[Q[i],Q[i-1]]; if(H){ if(H.qi===i) H.qi=i-1; else if(H.qi===i-1) H.qi=i; } saveQ(); if(H) save(); };
     const del=document.createElement('button'); del.textContent='✕';
     del.onclick=()=>{ if(del.dataset.c!=='1'){ del.dataset.c='1'; del.textContent='消す?'; setTimeout(()=>{del.dataset.c=''; del.textContent='✕';},2500); return; }
-      if(q.hasMedia) remove(ref(db,'rooms/'+room+'/media/'+q.id)).catch(()=>{});
-      Q.splice(i,1); if(H.qi===i){ H.qi=-1; H.rv=null; H.showAns=false; } else if(H.qi>i) H.qi--; saveQ(); save(); };
-    row.append(n,t,a,go,up,del); box.appendChild(row);
+      if(q.hasMedia){ if(prepMode) pmDel(q.id).catch(()=>{}); else remove(ref(db,'rooms/'+room+'/media/'+q.id)).catch(()=>{}); }
+      Q.splice(i,1);
+      if(H){ if(H.qi===i){ H.qi=-1; H.rv=null; H.showAns=false; } else if(H.qi>i) H.qi--; }
+      saveQ(); if(H) save(); };
+    if(prepMode) row.append(n,t,a,up,del); else row.append(n,t,a,go,up,del);
+    box.appendChild(row);
   });
 }
+
+// ----- 問題の準備（部屋を作る前に、この端末に問題リストを作っておく） -----
+// 文字は localStorage（hy.prep）、画像・音は容量の大きい IndexedDB（hyPrep）に保存する。
+// 新しい部屋を作ると、その部屋の問題リスト（rooms/<部屋>/qs と media）に写す。部屋が消えても準備した問題は残る。
+let prepMode = false;
+const prepList = () => arr(LS.get('prep', []));
+let pdbP = null;
+const pdb = () => pdbP || (pdbP = new Promise((res, rej) => {
+  const r = indexedDB.open('hyPrep', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('media');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+async function pmTx(mode, fn){
+  const d = await pdb();
+  return new Promise((res, rej) => {
+    const tx = d.transaction('media', mode); const st = tx.objectStore('media'); let out;
+    const r = fn(st); if(r) r.onsuccess = () => { out = r.result; };
+    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  });
+}
+const pmGet = id => pmTx('readonly', st => st.get(id));
+const pmPut = (id, v) => pmTx('readwrite', st => st.put(v, id));
+const pmDel = id => pmTx('readwrite', st => st.delete(id));
+// 準備した問題を、今の部屋の問題リストの後ろに足す
+async function addPrepToRoom(){
+  const list = prepList(); if(!list.length) return 0;
+  let cur = [];
+  try{ cur = arr((await get(ref(db,'rooms/'+room+'/qs'))).val()); }catch(e){}
+  let lost = 0; const add = [];
+  for(const q of list){
+    const nq = { ...q, id: newId() };
+    if(q.hasMedia){
+      let m = null; try{ m = await pmGet(q.id); }catch(e){}
+      if(!m){ lost++; continue; }
+      try{ await set(ref(db,'rooms/'+room+'/media/'+nq.id), m); }catch(e){ lost++; continue; }
+    }
+    add.push(nq);
+  }
+  try{ await set(ref(db,'rooms/'+room+'/qs'), cur.concat(add)); }catch(e){ alert('準備した問題を部屋に入れられませんでした。通信を確かめて、問題リストの「準備した問題を入れる」を押してください。'); return 0; }
+  if(lost) alert('画像・音が見つからなかった問題が '+lost+' 問あり、入れられませんでした。');
+  return add.length;
+}
+$('qFromPrep').onclick = async () => {
+  if(Q.length && !confirm('今の問題リストの後ろに、準備した問題 '+prepList().length+' 問を足しますか？')) return;
+  const b = $('qFromPrep'); b.disabled = true; b.textContent = '入れています…';
+  const n = await addPrepToRoom();
+  b.disabled = false; b.textContent = n ? n+'問を入れました' : '準備した問題を入れる';
+  setTimeout(renderQList, 2000);
+};
+function renderPrepLine(){
+  const n = prepList().length;
+  $('prepLine').textContent = n ? '準備した問題：'+n+'問（新しい部屋を作ると最初から入ります）' : 'まだ準備した問題はありません。部屋を作る前に準備しておけます。';
+}
+function openPrep(){
+  history.replaceState(null, '', location.href.split('#')[0] + '#prep=1');
+  prepMode = true; Q = prepList();
+  $('prepBox').appendChild($('qDetails').closest('.card'));
+  $('qDetails').open = true;
+  show('prep'); renderQList(); window.scrollTo(0, 0);
+}
+$('prepOpen').onclick = openPrep;
+$('prepBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); location.reload(); };
+$('prepMake').onclick = () => $('makeRoom').click();
 
 // =========================================================
 // モニター（会場に映す）
@@ -853,6 +929,7 @@ if(room){
   const openRoom = c => { LS.set('host.'+c, true); LS.set('lastHostRoom', c); location.hash = 'c=' + c; location.reload(); };
   renderMyRooms(openRoom);
   cleanOldRooms('').then(() => renderMyRooms(openRoom));
-  show('home');
+  renderPrepLine();
+  if(readHash().prep) openPrep(); else show('home');
 }
 } // boot
