@@ -227,6 +227,7 @@ $('joinCode').onclick = () => {
 // 回答者
 // =========================================================
 let S = null;            // 部屋の状態（司会が書く）
+let stLoaded = false;    // 部屋の状態を一度でも読めたか（読む前にチームのボタンが一瞬出ないように）
 const TEST_TAB = readHash().p;
 const loadMe = () => { if(TEST_TAB){ try{ return JSON.parse(sessionStorage.getItem('hy.tme')) || {team:null,name:''}; }catch(e){ return {team:null,name:''}; } } return LS.get('me', { team:null, name:'' }); };
 const saveMe = m => { if(TEST_TAB){ try{ sessionStorage.setItem('hy.tme', JSON.stringify(m)); }catch(e){} } else LS.set('me', m); };
@@ -273,7 +274,7 @@ function teamsShown(){
 function startJoin(){
   show('join'); $('jCode').textContent = '部屋 '+room;
   $('nameInput').value = me.name||'';
-  onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); renderPicks(); renderPlayer(); });
+  onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); stLoaded = true; renderPicks(); renderPlayer(); });
   // いまの問題の画像（Firebase のルールを貼る前は読めないので、そのときは「モニターを見てください」と出す）
   onValue(ref(db,'rooms/'+room+'/pqm'), s => { const v = s.val(); pImg = v && typeof v.url==='string' && /^data:image\/(jpeg|png|gif|webp);base64,/.test(v.url) ? { id: String(v.id||''), url: v.url } : null; pImgOk = true; renderPQ(); },
     () => { pImg = null; pImgOk = false; renderPQ(); });
@@ -285,16 +286,16 @@ function startJoin(){
 }
 function renderPicks(){
   const solo = isSolo();
-  $('teamPicks').classList.toggle('hidden', solo); $('jTeamLabel').classList.toggle('hidden', solo);
+  $('teamPicks').classList.toggle('hidden', solo || !stLoaded); $('jTeamLabel').classList.toggle('hidden', solo || !stLoaded);
   $('jSoloNote').classList.toggle('hidden', !solo);
   validateJoin();
-  const box=$('teamPicks'); box.innerHTML=''; if(solo) return;
+  const box=$('teamPicks'); box.innerHTML=''; if(solo || !stLoaded) return;
   teamsShown().forEach((t,i)=>{
     const b=document.createElement('button'); b.className='teamPick'+(me.team===i?' sel':''); b.style.background=COLORS[i];
     b.textContent=t.name; b.onclick=()=>{ me.team=i; renderPicks(); validateJoin(); }; box.appendChild(b);
   });
 }
-function validateJoin(){ $('joinBtn').disabled = !((isSolo() || me.team!=null) && $('nameInput').value.trim()); }
+function validateJoin(){ $('joinBtn').disabled = !(stLoaded && (isSolo() || me.team!=null) && $('nameInput').value.trim()); }
 $('nameInput').addEventListener('input', validateJoin);
 function writeMe(){
   const r = ref(db,'rooms/'+room+'/players/'+myId);
@@ -507,7 +508,11 @@ function setMode(mode, n){
   if(hasScores() && !confirm((mode==='solo' ? '個人戦' : 'チーム戦') + 'に切り替えると、得点と問題の進み具合が0に戻ります。切り替えますか？')) return;
   clearRound(); H.round=0; H.mode=mode; H.solo={};
   if(mode==='solo'){ H.teams=[]; H.nTeams=0; listenBuzz(); assignSolo(lastPlayers); }
-  else { H.teams=[1,2,3,4].map(i=>({name:'チーム'+i, score:0})); H.nTeams=n||4; listenBuzz(); }
+  else {
+    H.teams=[1,2,3,4].map(i=>({name:'チーム'+i, score:0})); H.nTeams=n||4; listenBuzz();
+    // 個人戦のテストで足した仮の回答者は、チーム戦では使わないので消す
+    Object.keys(lastPlayers).filter(k=>/^tp\d+$/.test(k)).forEach(k=>remove(ref(db,'rooms/'+room+'/players/'+k)).catch(()=>{}));
+  }
   renderHost(); save(); renderPlayers(lastPlayers);
 }
 // テスト用の仮の回答者（個人戦のとき、一人で9人分を試せるように）
