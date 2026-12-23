@@ -17,7 +17,8 @@ import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serv
   from "./vendor/firebase-database.js";
 import { unlockPrep } from "./preplock.js";
 
-const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)'];
+const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
+const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
 const SETTLE_MS = 350;   // 最初に押されてから回答者を確定するまでの待ち時間（遅れて届く「実はもっと早い押し」を待つ）
 const $ = id => document.getElementById(id);
 const LS = {
@@ -26,7 +27,7 @@ const LS = {
   del(k){ try{ localStorage.removeItem('hy.'+k); }catch(e){} }
 };
 const arr = x => Array.isArray(x) ? x : (x && typeof x==='object' ? Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]) : []);
-function norm(st){ if(!st || typeof st!=='object') return null; st.teams=arr(st.teams); st.order=arr(st.order); st.locked=arr(st.locked); st.judged=st.judged||{}; if(!st.teams.length) return null; return st; }
+function norm(st){ if(!st || typeof st!=='object') return null; st.teams=arr(st.teams); st.order=arr(st.order); st.locked=arr(st.locked); st.judged=st.judged||{}; st.solo=(st.solo && typeof st.solo==='object') ? st.solo : {}; if(!st.teams.length && st.mode!=='solo') return null; return st; }
 const show = id => { ['setup','home','prep','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); };
 
 // ---------- 設定の読み込み ----------
@@ -259,6 +260,12 @@ function renderPQ(){
   else im.innerHTML='';
 }
 
+// 個人戦では、司会が参加した順に一人ずつ番号（色）を割り当てる（state.solo = {参加者id: 番号}）
+const isSolo = () => !!(S && S.mode==='solo');
+function myTeam(){
+  if(!isSolo()) return me.team;
+  const v = S.solo[myId]; return (v==null || isNaN(Number(v))) ? null : Number(v);
+}
 function teamsShown(){
   if(S && Array.isArray(S.teams)) return S.teams.slice(0, S.nTeams||4);
   return [{name:'チーム1'},{name:'チーム2'},{name:'チーム3'},{name:'チーム4'}];
@@ -277,17 +284,21 @@ function startJoin(){
   setInterval(resync, 60000);
 }
 function renderPicks(){
-  const box=$('teamPicks'); box.innerHTML='';
+  const solo = isSolo();
+  $('teamPicks').classList.toggle('hidden', solo); $('jTeamLabel').classList.toggle('hidden', solo);
+  $('jSoloNote').classList.toggle('hidden', !solo);
+  validateJoin();
+  const box=$('teamPicks'); box.innerHTML=''; if(solo) return;
   teamsShown().forEach((t,i)=>{
     const b=document.createElement('button'); b.className='teamPick'+(me.team===i?' sel':''); b.style.background=COLORS[i];
     b.textContent=t.name; b.onclick=()=>{ me.team=i; renderPicks(); validateJoin(); }; box.appendChild(b);
   });
 }
-function validateJoin(){ $('joinBtn').disabled = !(me.team!=null && $('nameInput').value.trim()); }
+function validateJoin(){ $('joinBtn').disabled = !((isSolo() || me.team!=null) && $('nameInput').value.trim()); }
 $('nameInput').addEventListener('input', validateJoin);
 function writeMe(){
   const r = ref(db,'rooms/'+room+'/players/'+myId);
-  set(r, { team: me.team, name: me.name, uid: UID, rtt: rtt, at: serverTimestamp() }).catch(()=>{});
+  set(r, { team: isSolo() ? null : me.team, name: me.name, uid: UID, rtt: rtt, at: serverTimestamp() }).catch(()=>{});
   onDisconnect(r).remove();
 }
 $('joinBtn').onclick = () => {
@@ -297,13 +308,18 @@ $('joinBtn').onclick = () => {
 $('pChange').onclick = () => { remove(ref(db,'rooms/'+room+'/players/'+myId)).catch(()=>{}); show('join'); renderPicks(); };
 
 function renderPlayer(){
-  const t = teamsShown()[me.team] || {name:'チーム'};
-  $('pBadge').textContent = t.name; $('pBadge').style.background = COLORS[me.team]||'#888';
+  const solo = isSolo();
+  // チーム戦に切り替わったのにチームを選んでいない人は、チームを選ぶ画面に戻す
+  if(S && !solo && me.team==null && !$('player').classList.contains('hidden')){ show('join'); renderPicks(); return; }
+  const mt = myTeam();
+  $('player').classList.toggle('solo', solo);
+  const t = teamsShown()[mt] || {name: solo ? '個人戦' : 'チーム'};
+  $('pBadge').textContent = solo ? (mt!=null ? '個人戦 '+(mt+1)+'番' : '個人戦') : t.name; $('pBadge').style.background = COLORS[mt]||'#888';
   $('pName').textContent = me.name;
   $('pSync').textContent = synced ? ('時計あわせ済み（通信 '+(rtt/1000).toFixed(2)+'秒）') : '時計あわせ中…';
-  const btn=$('bigBtn'); btn.style.background = COLORS[me.team]||'#888'; btn.classList.remove('first');
+  const btn=$('bigBtn'); btn.style.background = COLORS[mt]||'#888'; btn.classList.remove('first');
   const sc=$('pScores'); sc.innerHTML='';
-  if(S && S.teams) S.teams.slice(0,S.nTeams).forEach((tm,i)=>{ const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[i]; const cn=document.createElement('span'); cn.textContent=tm.name; const cb=document.createElement('b'); cb.textContent=tm.score; c.append(cn,cb); sc.appendChild(c); });
+  if(S && S.teams) S.teams.slice(0,S.nTeams).forEach((tm,i)=>{ const c=document.createElement('span'); c.className='chip'+(i===mt?' me':''); c.style.background=COLORS[i]; const cn=document.createElement('span'); cn.textContent=tm.name; const cb=document.createElement('b'); cb.textContent=tm.score; c.append(cn,cb); sc.appendChild(c); });
 
   let msg='司会の合図を待っています', can=false, label='押す！';
   if(!S){ msg='司会が部屋を開くのを待っています'; }
@@ -311,12 +327,13 @@ function renderPlayer(){
     const order = S.order||[]; const locked = S.locked||[];
     const rank = order.findIndex(o=>o.pid===myId);
     const ans = S.answerer ? order.find(o=>o.pid===S.answerer) : null;
-    const teamIn = order.some(o=>o.team===me.team);
-    if(S.phase==='idle'){ msg='司会の合図を待っています'; label='待機'; }
+    const teamIn = mt!=null && order.some(o=>o.team===mt);
+    if(solo && mt==null){ msg = Object.keys(S.solo).length >= SOLO_MAX ? '満員です（個人戦は'+SOLO_MAX+'人まで）' : '司会が番号を割り当てています…'; label='待機'; }
+    else if(S.phase==='idle'){ msg='司会の合図を待っています'; label='待機'; }
     else if(S.phase==='closed'){ msg = S.result!=null ? ((S.teams[S.result]?.name||'')+' 正解！') : 'この問題は締め切りました'; label='—'; }
-    else if(locked.includes(me.team)){ msg='お手つき。この問題はもう押せません'; label='×'; }
+    else if(locked.includes(mt)){ msg='お手つき。この問題はもう押せません'; label='×'; }
     else if(ans && ans.pid===myId){ msg='あなたが回答者です！答えてください'; btn.classList.add('first'); label='回答！'; }
-    else if(ans && ans.team===me.team){ msg='チームの '+ans.name+' さんが回答中'; label='回答中'; }
+    else if(ans && ans.team===mt){ msg='チームの '+ans.name+' さんが回答中'; label='回答中'; }
     else if(myPressRound===S.round || teamIn){
       if(rank>=0) msg = (rank+1)+'番目に押しました' + (rank>0 && order[rank].dt!=null ? '（+'+(order[rank].dt/1000).toFixed(2)+'秒）' : '');
       else msg = teamIn ? 'チームの仲間が先に押しました' : '押しました！ 判定中…';
@@ -332,10 +349,10 @@ function renderPlayer(){
 $('bigBtn').addEventListener('pointerdown', e => {
   const tPress = Date.now();             // 押した瞬間を最初に記録
   e.preventDefault();
-  if($('bigBtn').disabled || !S) return;
+  if($('bigBtn').disabled || !S || myTeam()==null) return;
   myPressRound = S.round;
   set(ref(db,'rooms/'+room+'/buzz/'+S.round+'/'+myId), {
-    t: tPress + offset, srv: serverTimestamp(), team: me.team, name: me.name, uid: UID, synced
+    t: tPress + offset, srv: serverTimestamp(), team: myTeam(), name: me.name, uid: UID, synced
   }).catch(()=>{});
   sfx.press(); try{ navigator.vibrate && navigator.vibrate(60); }catch(err){}
   renderPlayer();
@@ -370,11 +387,11 @@ async function startHost(){
 
   const snap = await get(stateRef()).catch(()=>null);
   H = (snap && norm(snap.val())) || {
-    round:0, phase:'idle', nTeams:4,
+    round:0, phase:'idle', nTeams:4, mode:'team', solo:{},
     teams:[{name:'チーム1',score:0},{name:'チーム2',score:0},{name:'チーム3',score:0},{name:'チーム4',score:0}],
     order:[], locked:[], answerer:null, judged:{}, result:null
   };
-  H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{};
+  H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{}; H.solo = H.solo||{}; if(H.mode!=='solo') H.mode='team';
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.tts==null) H.tts = true;
   syncClock();
@@ -385,7 +402,7 @@ async function startHost(){
   $('hMonCopy').onclick = async () => { try{ await navigator.clipboard.writeText(ml); $('hMonCopy').textContent='コピーしました'; }catch(e){ $('hMonCopy').textContent='コピーできませんでした'; } setTimeout(()=>$('hMonCopy').textContent='モニター用リンクをコピー',2000); };
   setInterval(renderCur, 150);
   listenBuzz();
-  onValue(ref(db,'rooms/'+room+'/players'), s => renderPlayers(s.val()||{}));
+  onValue(ref(db,'rooms/'+room+'/players'), s => { lastPlayers = s.val()||{}; if(H.mode==='solo') assignSolo(lastPlayers); renderPlayers(lastPlayers); });
   // 古い押し記録を片付け（前の問題）
   renderHost(); save();
 }
@@ -463,6 +480,53 @@ function onBuzzChange(){
   }
   renderHost(); save();
 }
+// ----- 個人戦：参加した順に番号（色）を割り当てる -----
+let lastPlayers = {};
+function assignSolo(ps){
+  let changed = false;
+  const list = Object.entries(ps||{}).filter(([pid,p]) => p && typeof p==='object' && String(p.name||'').trim())
+    .sort((a,b) => (Number(a[1].at)||0) - (Number(b[1].at)||0) || (a[0] < b[0] ? -1 : 1));
+  for(const [pid,p] of list){
+    const name = String(p.name).trim().slice(0,12);
+    if(H.solo[pid]==null){
+      if(H.teams.length >= SOLO_MAX) continue;
+      H.solo[pid] = H.teams.length; H.teams.push({ name, score:0 }); changed = true;
+    } else {
+      const t = H.teams[H.solo[pid]];
+      if(t && t.name !== name){ t.name = name; changed = true; }
+    }
+  }
+  if(H.nTeams !== H.teams.length){ H.nTeams = H.teams.length; changed = true; }
+  if(changed){ renderHost(); save(); }
+}
+const clearRound = () => { if(settleTimer){ clearTimeout(settleTimer); settleTimer=null; } H.phase='idle'; H.order=[]; H.locked=[]; H.answerer=null; H.judged={}; H.result=null; H.qi=-1; H.rv=null; H.showAns=false; };
+const hasScores = () => H.round>0 || H.teams.some(t=>t.score);
+function setMode(mode, n){
+  if(mode===H.mode && mode==='team'){ H.nTeams=n; renderHost(); save(); return; }
+  if(mode===H.mode) return;
+  if(hasScores() && !confirm((mode==='solo' ? '個人戦' : 'チーム戦') + 'に切り替えると、得点と問題の進み具合が0に戻ります。切り替えますか？')) return;
+  clearRound(); H.round=0; H.mode=mode; H.solo={};
+  if(mode==='solo'){ H.teams=[]; H.nTeams=0; listenBuzz(); assignSolo(lastPlayers); }
+  else { H.teams=[1,2,3,4].map(i=>({name:'チーム'+i, score:0})); H.nTeams=n||4; listenBuzz(); }
+  renderHost(); save(); renderPlayers(lastPlayers);
+}
+// テスト用の仮の回答者（個人戦のとき、一人で9人分を試せるように）
+$('tAddFake').onclick = () => {
+  if(!H || H.mode!=='solo') return;
+  const used = Object.keys(lastPlayers).filter(k=>/^tp\d+$/.test(k)).map(k=>Number(k.slice(2)));
+  const k = used.length ? Math.max(...used)+1 : 1;
+  set(ref(db,'rooms/'+room+'/players/tp'+k), { team:null, name:'テスト'+k, uid: UID, rtt: 0, at: serverTimestamp() }).catch(()=>{});
+};
+$('tDelFake').onclick = () => {
+  if(!H || H.mode!=='solo' || H.phase==='open') return;
+  Object.keys(lastPlayers).filter(k=>/^tp\d+$/.test(k)).forEach(k=>remove(ref(db,'rooms/'+room+'/players/'+k)).catch(()=>{}));
+  const keep = Object.entries(H.solo).filter(([pid])=>!/^tp\d+$/.test(pid)).sort((a,b)=>a[1]-b[1]);
+  const teams = [], solo = {};
+  keep.forEach(([pid,slot]) => { const t = H.teams[slot]; if(!t) return; solo[pid] = teams.length; teams.push(t); });
+  clearRound(); H.solo = solo; H.teams = teams; H.nTeams = teams.length; listenBuzz();
+  renderHost(); save();
+};
+
 // ----- テストモード -----
 let tTimers = [];
 function testBuzz(team){
@@ -471,10 +535,13 @@ function testBuzz(team){
   const pid = 'test'+team;
   if(buzzes[pid]) return;
   const now = serverNow();
-  set(ref(db,'rooms/'+room+'/buzz/'+H.round+'/'+pid), { t: now, srv: serverTimestamp(), team, name: 'テスト'+(team+1), synced: true }).catch(()=>{});
+  const nm = H.mode==='solo' ? String(H.teams[team]?.name||'') : 'テスト'+(team+1);
+  set(ref(db,'rooms/'+room+'/buzz/'+H.round+'/'+pid), { t: now, srv: serverTimestamp(), team, name: nm, synced: true }).catch(()=>{});
 }
 function renderTest(){
   const box=$('tBtns'); if(!box || !H) return; box.innerHTML='';
+  $('tFake').classList.toggle('hidden', H.mode!=='solo'); $('tDelFake').disabled = H.phase==='open';
+  if(H.mode==='solo' && !H.teams.length){ box.innerHTML='<div class="muted">個人戦は、参加した人ごとに押すボタンが出ます。下の「仮の回答者を足す」で試せます。</div>'; }
   H.teams.slice(0,H.nTeams).forEach((t,i)=>{
     const b=document.createElement('button'); b.className='teamPick'; b.style.background=COLORS[i];
     b.textContent=t.name+' が押す'; b.disabled = H.phase!=='open' || H.locked.includes(i) || !!buzzes['test'+i];
@@ -526,7 +593,8 @@ $('hNg').onclick = () => {
   renderHost(); save();
 };
 $('hClose').onclick = () => { H.phase='closed'; H.result=null; H.answerer=null; renderHost(); save(); };
-[2,3,4].forEach(n => $('hT'+n).onclick = () => { H.nTeams=n; renderHost(); save(); });
+[2,3,4].forEach(n => $('hT'+n).onclick = () => setMode('team', n));
+$('hSolo').onclick = () => setMode('solo');
 $('hSound').onclick = () => { soundOn=!soundOn; LS.set('sound',soundOn); renderHost(); };
 $('hDelRoom').onclick = async () => {
   if(!confirm('この部屋（' + room + '）を消しますか？\n参加者の画面も止まり、元に戻せません。')) return;
@@ -544,7 +612,7 @@ function renderHost(){
   $('hRound').textContent = H.round;
   const st=$('hState'); const a = H.order.find(o=>o.pid===H.answerer);
   if(H.phase==='idle'){ st.textContent='待機中'; st.style.background='var(--st-wait)'; }
-  else if(H.phase==='open' && a){ st.textContent = H.teams[a.team].name+'（'+a.name+'）'; st.style.background=COLORS[a.team]; }
+  else if(H.phase==='open' && a){ st.textContent = H.mode==='solo' ? a.name+' さん' : H.teams[a.team].name+'（'+a.name+'）'; st.style.background=COLORS[a.team]; }
   else if(H.phase==='open' && H.order.length){ st.textContent='判定中…'; st.style.background='var(--st-judge)'; }
   else if(H.phase==='open'){ st.textContent = H.locked.length ? '受付中（お手つき以外）' : '受付中！'; st.style.background='var(--st-open)'; }
   else if(H.phase==='closed'){ if(H.result!=null){ st.textContent=H.teams[H.result].name+' 正解！'; st.style.background='var(--st-reveal)'; } else { st.textContent='締め切り'; st.style.background='var(--st-wait)'; } }
@@ -554,7 +622,7 @@ function renderHost(){
   H.order.forEach((o,i)=>{
     const li=document.createElement('li');
     const r=document.createElement('span'); r.className='rank'; r.textContent=i+1;
-    const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[o.team]; c.textContent=H.teams[o.team].name;
+    const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[o.team]; c.textContent = H.mode==='solo' ? (o.team+1)+'番' : H.teams[o.team].name;
     const n=document.createElement('span'); n.textContent=o.name; n.style.flex='1';
     const d=document.createElement('span'); d.className='dt'; d.textContent = i===0 ? '一番乗り' : '+'+(o.dt/1000).toFixed(2)+'秒';
     const j=document.createElement('span'); const jd=H.judged[o.pid];
@@ -569,14 +637,16 @@ function renderHost(){
   H.teams.slice(0,H.nTeams).forEach((t,i)=>{
     const row=document.createElement('div'); row.className='sc';
     const sw=document.createElement('span'); sw.className='sw'; sw.style.background=COLORS[i];
-    const inp=document.createElement('input'); inp.type='text'; inp.value=t.name; inp.maxLength=16;
+    const inp=document.createElement('input'); inp.type='text'; inp.value=t.name; inp.maxLength=16; if(H.mode==='solo'){ inp.readOnly=true; inp.title='個人戦の名前は参加者が入れた名前です'; }
     inp.onchange=()=>{ t.name=inp.value.trim()||('チーム'+(i+1)); renderHost(); save(); };
     const mi=document.createElement('button'); mi.textContent='−'; mi.onclick=()=>{t.score--; renderHost(); save();};
     const p=document.createElement('span'); p.className='pts'; p.textContent=t.score;
     const pl=document.createElement('button'); pl.textContent='＋'; pl.onclick=()=>{t.score++; renderHost(); save();};
     row.append(sw,inp,mi,p,pl); box.appendChild(row);
   });
-  [2,3,4].forEach(n=>$('hT'+n).classList.toggle('primary', H.nTeams===n));
+  [2,3,4].forEach(n=>$('hT'+n).classList.toggle('primary', H.mode!=='solo' && H.nTeams===n));
+  $('hSolo').classList.toggle('primary', H.mode==='solo');
+  if(H.mode==='solo' && !H.teams.length){ const m=document.createElement('div'); m.className='muted'; m.textContent='個人戦：参加した人から順に番号と色が付きます（'+SOLO_MAX+'人まで）'; box.appendChild(m); }
   $('hSound').textContent='効果音：'+(soundOn?'ON':'OFF');
 }
 // ----- いまの問題（司会） -----
@@ -857,6 +927,7 @@ function monSounds(a, b){
 function monQ(){ return (M && M.qi>=0) ? MQ[M.qi] : null; }
 function renderMonitor(){
   if(!M) return;
+  $('monitor').classList.toggle('solo', M.mode==='solo'); $('monitor').classList.toggle('many', (M.nTeams||0) > 4);
   const q = monQ();
   $('mNo').textContent = q ? '第'+(M.qi+1)+'問' : (M.round ? '第'+M.round+'問' : '早押しクイズ');
   // 画像・音
@@ -896,7 +967,7 @@ function monStatus(){
   const a=(M.order||[]).find(o=>o.pid===M.answerer);
   let txt='まもなく開始', bg='var(--st-wait)';
   if(Date.now() < mNgUntil){ txt='不正解…'; bg='var(--st-ng)'; }
-  else if(M.phase==='open' && a){ txt=(M.teams[a.team]?.name||'')+'　'+a.name+' さん　回答中'; bg=COLORS[a.team]; }
+  else if(M.phase==='open' && a){ txt=(M.mode==='solo' ? '' : (M.teams[a.team]?.name||'')+'　')+a.name+' さん　回答中'; bg=COLORS[a.team]; }
   else if(M.phase==='open' && (M.order||[]).some(o=>!(M.judged||{})[o.pid] && !(M.locked||[]).includes(o.team))){ txt='判定中…'; bg='var(--st-judge)'; }
   else if(M.phase==='open'){ txt = (M.locked||[]).length ? '受付中（お手つき以外）' : '受付中'; bg='var(--st-open)'; }
   else if(M.phase==='closed'){ if(M.result!=null){ txt=(M.teams[M.result]?.name||'')+'　正解！'; bg='var(--st-reveal)'; } else txt='締め切り'; }
@@ -919,7 +990,8 @@ function monBig(a){
   let html='';
   if(noQ && !before){
     if(Date.now() < mNgUntil) html='<div class="bt" style="color:#ff8a8e">不正解…</div>';
-    else if(M.phase==='open' && a) html=`<div class="bl">回答中</div><div class="bt" style="color:${COLORS[a.team]}">${esc(M.teams[a.team]?.name||'')}</div><div class="bs">${esc(a.name)} さん</div>`;
+    else if(M.phase==='open' && a) html = M.mode==='solo' ? `<div class="bl">回答中</div><div class="bt" style="color:${COLORS[a.team]}">${esc(a.name)} さん</div>`
+      : `<div class="bl">回答中</div><div class="bt" style="color:${COLORS[a.team]}">${esc(M.teams[a.team]?.name||'')}</div><div class="bs">${esc(a.name)} さん</div>`;
     else if(M.phase==='open') html=`<div class="bl">第${Number(M.round)||0}問</div><div class="bt">${(M.locked||[]).length?'受付中（お手つき以外）':'受付中'}</div>`;
     else if(M.phase==='closed' && M.result!=null) html=`<div class="bl">第${Number(M.round)||0}問</div><div class="bt" style="color:${COLORS[M.result]}">${esc(M.teams[M.result]?.name||'')}</div><div class="bs">正解！</div>`;
     else if(M.phase==='closed') html=`<div class="bl">第${Number(M.round)||0}問</div><div class="bt">締め切り</div>`;
@@ -962,6 +1034,21 @@ function monTick(){
 }
 
 function renderPlayers(ps){
+  if(H && H.mode==='solo'){
+    const ent = Object.entries(ps).filter(([pid,p]) => p && String(p.name||'').trim());
+    $('hCount').textContent = ent.length ? '（'+ent.length+'人）' : '';
+    const box=$('hPlayers'); box.innerHTML='';
+    if(!ent.length){ box.textContent='まだいません'; return; }
+    ent.sort((a,b)=>(H.solo[a[0]]??99)-(H.solo[b[0]]??99)).forEach(([pid,p]) => {
+      const line=document.createElement('div'); const slot=H.solo[pid];
+      const c=document.createElement('span'); c.className='chip'; c.style.background=COLORS[slot]||'#888'; c.textContent = slot!=null ? (slot+1)+'番' : '満員'; line.appendChild(c);
+      const s=document.createElement('span'); s.style.color='var(--ink)';
+      const r = typeof p.rtt==='number' ? (p.rtt/1000).toFixed(2)+'秒' : '計測中';
+      s.textContent = String(p.name||'?').slice(0,12)+'（'+r+'）'; if(p.rtt>300) s.style.color='#e5484d'; line.appendChild(s);
+      box.appendChild(line);
+    });
+    return;
+  }
   const list = Object.values(ps).filter(p=>p && p.team!=null);
   $('hCount').textContent = list.length ? '（'+list.length+'人）' : '';
   const box=$('hPlayers'); box.innerHTML='';

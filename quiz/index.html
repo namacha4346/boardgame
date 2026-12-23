@@ -10,7 +10,7 @@
 <style>
   :root{
     --bg:#f6f4ef; --ink:#1f1d1a; --sub:#6b665e; --line:#e2ddd3; --card:#fff;
-    --t0:#e5484d; --t1:#3e7bfa; --t2:#2f9e5b; --t3:#e8a317;
+    --t0:#e5484d; --t1:#3e7bfa; --t2:#2f9e5b; --t3:#e8a317; --t4:#9b5de5; --t5:#14a3a3; --t6:#e0569b; --t7:#a0703f; --t8:#6f9a1c; --t9:#5b6b8c;
     --st-wait:#3d3866; --st-open:#2f63e0; --st-judge:#6a43c2; --st-done:#1f7a45; --st-reveal:#26a05f; --st-ng:#d64045;
   }
   @media (prefers-color-scheme: dark){
@@ -67,6 +67,9 @@
   #player.hasQ #bigBtn{width:min(62vw,280px,36dvh); height:min(62vw,280px,36dvh); font-size:30px}
   .scoreline{display:flex; gap:6px; justify-content:center; flex-wrap:wrap}
   .chip{font-size:13px; padding:4px 10px; border-radius:999px; color:#fff; font-weight:700; white-space:nowrap}
+  .chip.me{outline:2px solid #ffd666; outline-offset:1px}
+  #player.solo .scoreline{gap:4px}
+  #player.solo .chip{font-size:12px; padding:3px 8px}
   .chip b{display:inline-block; margin-left:.5em; padding-left:.5em; border-left:1.5px solid rgba(255,255,255,.65); font-size:15px; font-weight:900}
 
   .bigstate{font-size:22px; font-weight:800; text-align:center; padding:16px 8px; border-radius:12px; color:#fff; background:var(--st-wait); margin-bottom:10px}
@@ -139,6 +142,14 @@
   #monitor .mScores{grid-column:1/3; display:flex; gap:1.2vw}
   #monitor .mScores div{flex:1; border-radius:1vw; padding:.8vw 1.2vw; display:flex; justify-content:space-between; align-items:center; font-size:2vw; font-weight:800; color:#fff}
   #monitor .mScores b{font-size:3vw}
+  /* 個人戦・5人以上：得点の箱を縦並び（名前の下に点数）にして10人まで1列に収める */
+  #monitor.many .mScores{gap:.6vw}
+  #monitor.many .mScores div{flex:1 1 0; min-width:0; flex-direction:column; align-items:flex-start; justify-content:center; padding:.4vw .8vw; font-size:1.3vw; line-height:1.15}
+  #monitor.many .mScores div span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #monitor.many .mScores b{font-size:2.4vw}
+  #monitor.many .mOrd li{padding:.6vw .8vw; margin-bottom:.5vw; font-size:1.7vw}
+  #monitor.many .mOrd .rk{font-size:2vw}
+  #monitor.solo .mOrd .nm small{display:none}
   #monStart{position:fixed; inset:0; background:rgba(15,14,19,.92); color:#f5f3ee; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; z-index:5; font-size:18px; text-align:center; padding:20px}
   #monStart button{font-size:22px; padding:18px 30px; background:#f5f3ee; color:#0f0e13; font-weight:800}
   #monitor .mFs{position:absolute; right:1vw; top:1vw; opacity:.25; font-size:12px; background:#2a2830; color:#f5f3ee; padding:6px 10px}
@@ -306,7 +317,8 @@
     <h1>早押しクイズ <span class="muted" id="jCode"></span></h1>
     <div class="card">
       <div class="muted" style="margin-bottom:6px"><span class="dot" id="jDot"></span><span id="jConn">接続中…</span></div>
-      <div style="font-weight:700">チームを選んでください</div>
+      <div style="font-weight:700" id="jTeamLabel">チームを選んでください</div>
+      <div class="hidden" id="jSoloNote" style="font-weight:700">個人戦です。名前を入れて参加してください</div>
       <div class="teams" id="teamPicks"></div>
       <div style="font-weight:700; margin:12px 0 6px">名前（ニックネーム）</div>
       <input type="text" id="nameInput" maxlength="12" placeholder="例：なおき">
@@ -458,6 +470,10 @@
         <summary>🧪 テストモード（一人で試す）</summary>
         <p class="muted">スマホがなくても、ここから各チームの早押しボタンを押せます。モニター画面も同じ端末の別タブで開けます。</p>
         <div class="teams" id="tBtns"></div>
+        <div class="row hidden" id="tFake" style="margin:0 0 10px">
+          <button class="btn" id="tAddFake">仮の回答者を足す</button>
+          <button class="btn" id="tDelFake">仮の回答者を消す</button>
+        </div>
         <label class="muted" style="display:flex; gap:8px; align-items:center">
           <input type="checkbox" id="tAuto"> 問題を出したら、仮のチームが自動で（ランダムに）押す
         </label>
@@ -486,6 +502,7 @@
           <button class="btn" id="hT2">2チーム</button>
           <button class="btn" id="hT3">3チーム</button>
           <button class="btn" id="hT4">4チーム</button>
+          <button class="btn" id="hSolo">個人戦</button>
         </div>
         <div class="row" style="margin-top:8px">
           <button class="btn" id="hSound">効果音：ON</button>
