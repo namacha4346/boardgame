@@ -19,7 +19,7 @@ import { unlockPrep } from "./preplock.js";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
-const SETTLE_MS = 350;   // 最初に押されてから回答者を確定するまでの待ち時間（遅れて届く「実はもっと早い押し」を待つ）
+const SETTLE_MS = 600;   // 最初に押されてから回答者を確定するまでの待ち時間（遅れて届く「実はもっと早い押し」を待つ）
 const $ = id => document.getElementById(id);
 const LS = {
   get(k,d){ try{ const v=localStorage.getItem('hy.'+k); return v==null?d:JSON.parse(v);}catch(e){return d;} },
@@ -188,7 +188,17 @@ function revealCount(rv, text, speed){ const L=[...(text||'')].length; if(!rv ||
 
 // ---------- 時計あわせ（サーバー時刻との差を測る） ----------
 let offset = 0, rtt = null, synced = false;
-async function syncClock(){
+let syncP = null;   // 時計あわせを同時に2つ走らせない
+function syncClock(){
+  if(!syncP) syncP = syncClockOnce().finally(() => { syncP = null; });
+  return syncP;
+}
+// 画面が消えて戻ったとき・通信が戻ったときは、すぐ時計を合わせ直す
+function resyncOnWake(fn){
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') fn(); });
+  window.addEventListener('online', () => fn());
+}
+async function syncClockOnce(){
   const r = ref(db, 'rooms/'+room+'/sync/'+(UID ? UID+'_'+myId : myId));
   let best = null;
   for(let i=0;i<5;i++){
@@ -283,6 +293,7 @@ function startJoin(){
   const resync = () => syncClock().then(b => { if(b && !$('player').classList.contains('hidden')) writeMe(); renderPlayer(); });
   resync();
   setInterval(resync, 60000);
+  resyncOnWake(resync);
 }
 function renderPicks(){
   const solo = isSolo();
@@ -395,7 +406,7 @@ async function startHost(){
   H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{}; H.solo = H.solo||{}; if(H.mode!=='solo') H.mode='team';
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.tts==null) H.tts = true;
-  syncClock();
+  syncClock(); setInterval(syncClock, 60000); resyncOnWake(syncClock);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); qLoaded = true; renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
   onValue(ref(db,'rooms/'+room+'/monitors'), s => { monitorsOn = Object.keys(s.val()||{}).length; renderMonState(); });
   const ml = monLink(room); $('hMonLink').textContent = ml;
@@ -467,6 +478,15 @@ function pauseOnBuzz(){
 function onBuzzChange(){
   if(H.phase!=='open') return;
   H.order = computeOrder();
+  // 回答者が決まった後でも、○×を付ける前に「実はもっと早い押し」が遅れて届いたら、その人に回答者を差し替える
+  if(H.answerer){
+    const cur = H.order.find(o => o.pid===H.answerer), nx = nextAnswerer(), cand = H.order.find(o => o.pid===nx);
+    if(cand && cur && cand.pid!==cur.pid && cand.t < cur.t){
+      H.answerer = cand.pid;
+      if(H.rv && H.rv.paused!=null && !H.rv.resumed){ H.rv.paused = null; }
+      hs('buzz');
+    }
+  }
   pauseOnBuzz();
   if(!H.answerer && H.order.length && !settleTimer){
     // 最初の押しが届いてから少し待って、遅れて届いた「もっと早い押し」も含めて確定
@@ -914,7 +934,7 @@ async function startMonitor(){
   if(UID && mk) await set(ref(db,'rooms/'+room+'/mon/'+UID), mk).catch(()=>{});   // 合言葉が合えば問題リストを読める
   const mr = ref(db,'rooms/'+room+'/monitors/'+(UID || myId));
   onValue(ref(db,'.info/connected'), s => { if(s.val()){ set(mr, true).catch(()=>{}); onDisconnect(mr).remove(); } });
-  syncClock(); setInterval(syncClock, 60000);
+  syncClock(); setInterval(syncClock, 60000); resyncOnWake(syncClock);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { MQ = arr(s.val()); });
   onValue(ref(db,'rooms/'+room+'/state'), s => { const st = norm(s.val()); monSounds(mPrev, st); mPrev = M = st; renderMonitor(); });
   const loop = () => { monTick(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
