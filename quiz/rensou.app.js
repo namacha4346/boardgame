@@ -699,7 +699,7 @@ $('qList').onclick = e => {
 function openEdit(i){
   editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'', note:'', shuffle:false };
   $('eShuffle').checked = !!q.shuffle;
-  $('qEditTitle').textContent = i >= 0 ? `第${i+1}問を編集` : '問題を追加';
+  $('qEditTitle').textContent = i < 0 ? '問題を追加' : (q.example ? '例題を編集' : `第${Q.slice(0, i + 1).filter(x => !x.example).length}問を編集`);
   $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eNote').value = q.note || ''; $('eLyric').value = q.lyric;
   $('eDel').classList.toggle('hidden', i < 0); $('eErr').textContent = '';
   $('qEdit').classList.remove('hidden'); renderPrev(); $('qEdit').scrollIntoView({ behavior:'smooth' });
