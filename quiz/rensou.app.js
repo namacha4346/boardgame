@@ -296,7 +296,7 @@ function renderPlayer(){
   $('pName').textContent = names[myId] || LS.get('name','');
   $('pScore').textContent = ((S.scores||{})[myId] || 0);
   const n = S.n || 0;
-  $('pQno').textContent = S.qno ? `第${S.qno}問　${S.step||0}／${n}枚目` : '';
+  $('pQno').textContent = S.ex && S.qid ? `例題　${S.step||0}／${n}枚目` : (S.qno ? `第${S.qno}問　${S.step||0}／${n}枚目` : '');
   $('pTiles').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(cols(n), 3))},1fr)`;
   $('pTiles').innerHTML = n ? tilesHTML(n, S.shown, 'tile') : '';
   const myRes = (S.results||{})[myId];
@@ -307,13 +307,13 @@ function renderPlayer(){
   if(S.phase === 'reveal'){
     msg.textContent = S.answer ? `正解は「${S.answer.title}」` : '正解発表';
     if(S.answer && S.answer.note){ const pn = $('pNote'); pn.innerHTML = '<div class="nHead">解説</div>' + noteHTML(S.answer.note); pn.classList.remove('hidden'); }
-    if(myRes){ res.classList.remove('hidden'); res.style.background = 'var(--ok)'; res.innerHTML = `正解！ +${Number(myRes.pts)||0}点<small>${Number(myRes.step)||0}枚目で当てました</small>`; }
+    if(myRes){ res.classList.remove('hidden'); res.style.background = 'var(--ok)'; res.innerHTML = `正解！ +${Number(myRes.pts)||0}点<small>${Number(myRes.step)||0}枚目で当てました${S.ex ? '（例題なので得点には入りません）' : ''}</small>`; }
     return;
   }
   if(myRes){
     msg.textContent = '';
     res.classList.remove('hidden'); res.style.background = 'var(--ok)';
-    res.innerHTML = `正解！ +${Number(myRes.pts)||0}点<small>${Number(myRes.step)||0}枚目で当てました。発表まで待っていてください</small>`;
+    res.innerHTML = `正解！ +${Number(myRes.pts)||0}点<small>${Number(myRes.step)||0}枚目で当てました。${S.ex ? '例題なので得点には入りません。' : ''}発表まで待っていてください</small>`;
     const k = S.qid + ':' + myRes.step; if(pResKey !== k){ pResKey = k; try{ navigator.vibrate && navigator.vibrate([60,40,60]); }catch(e){} }
     return;
   }
@@ -374,8 +374,9 @@ $('pInput').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComp
 // =====================================================================
 // 司会
 // =====================================================================
-// 問題（尚紀さんが用意した6問。簡単な順に並べている）
+// 問題（尚紀さんが用意した6問。簡単な順に並べている）。先頭はルール説明用の例題（得点に入らない）
 const SAMPLES = [
+  { example: true, title: 'ボードゲーム', alias: 'ボドゲ, ぼーどげーむ', artist: '', lyric: 'お墓/地主/軍隊/重い/積む/カフェ/ドイツ/ミープル/駒とサイコロ', note: "1 お墓：古代エジプトの墓から「セネト」という盤で遊ぶゲームが見つかっている\n2 地主：モノポリーの元は、地主ばかりが得をするしくみを伝えるために作られた「地主ゲーム」\n3 軍隊：19世紀のプロイセン（今のドイツの一部）の軍隊は、盤と駒を使った作戦ゲームで将校を訓練していた\n4 重い：ルールが多くて長い「重ゲー」\n5 積む：買ったまま遊んでいない「積みゲー」\n7 ドイツ：毎年エッセンで世界最大級のボードゲームの見本市が開かれる" },
   { title: 'トランプ', alias: 'とらんぷ', artist: '', lyric: '任天堂/革命/王様/道化師/切り札/ギャンブル/手品/エース/カード', note: "1 任天堂：花札の会社だった任天堂は、1902年に日本で初めて国産のトランプを作った\n2 革命：大富豪で同じ数字を4枚出すと、カードの強さが逆になる「革命」\n3 王様：4人のキングには、ダビデ王、シャルルマーニュ、カエサル、アレクサンドロス大王というモデルがいるとされる\n4 道化師：ジョーカーは19世紀のアメリカで後から加わった\n5 切り札：英語のtrumpは「切り札」の意味。英語ではplaying cardsと呼ぶ\n6 ギャンブル：ブラックジャックやポーカーなど、カジノの定番" },
   { title: '納豆', alias: 'なっとう', artist: '', lyric: '源義家/冬/菌/わら/茨城/7月10日/大豆/ねばり/糸を引く', note: "1 源義家：源義家の軍の煮豆が発酵したのが始まりという言い伝え\n2 冬：俳句では、納豆は冬の季語\n3 菌：納豆菌は枯草菌の仲間で、熱にとても強い\n4 わら：わらには納豆菌がいて、昔はわらに包んで発酵させていた\n5 茨城：「水戸納豆」で知られる\n6 7月10日：「なっとう」の語呂合わせで納豆の日" },
   { title: 'カーネル・サンダース', alias: 'カーネル, カーネルサンダース', artist: '', lyric: 'ガソリンスタンド/呪い/大佐/阪神/白/人形/ひげ/とり/フライドチキン', note: "1 ガソリンスタンド：最初は、ガソリンスタンドの一角の食堂でチキンを出していた\n2 呪い：阪神の長い低迷は「カーネルの呪い」と呼ばれた\n3 大佐：「カーネル」は大佐の意味だが軍人ではなく、ケンタッキー州から贈られた名誉の称号\n4 阪神：1985年の阪神優勝で像が道頓堀川に投げ込まれ、2009年に見つかった\n5 白：白いスーツと黒いひもネクタイがトレードマーク\n6 人形：店の前に立つ等身大の人形でおなじみ" },
@@ -384,7 +385,7 @@ const SAMPLES = [
   { title: '自由の女神', alias: 'じゆうのめがみ, 自由の女神像', artist: '', lyric: '鎖/さび/とげ/エッフェル塔/お台場/たいまつ/島/ニューヨーク/女神', note: "1 鎖：足元には引きちぎられた鎖があり、自由を表している\n2 さび：表面の銅板がさびて、今の緑色になった\n3 とげ：王冠の7つのとげは、7つの大陸と7つの海を表すとされる\n4 エッフェル塔：中の骨組みを設計したのは、エッフェル塔のエッフェル\n5 お台場：1998年にフランスの像が期間限定で来日し、その後レプリカが置かれた\n6 たいまつ：今のたいまつは、1986年に取りかえた2代目" }
 ];
 let Q = LS.get('qs', null);
-if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); LS.set('sampleVer', 3); }
+if(!Array.isArray(Q)){ Q = SAMPLES.map(x => ({ id: newId(), ...x })); LS.set('qs', Q); LS.set('sampleVer', 3); LS.set('exVer', 1); }
 // 前の版のサンプル（曲当て・一般常識の試作）は1回だけ全部消して、今の6問を入れる
 const OLD_SAMPLE_TITLES = ['Lemon', '夜に駆ける', '恋', 'Pretender', 'マリーゴールド', '世界に一つだけの花', '富士山', '東京タワー', '織田信長', 'パンダ', 'オリンピック', 'ひな祭り'];
 if(LS.get('sampleVer', 0) < 3){
@@ -397,6 +398,16 @@ if(LS.get('noteVer', 0) < 1){
   const by = new Map(SAMPLES.filter(x => x.note).map(x => [x.title, x]));
   Q.forEach(q => { const x = by.get(q.title); if(x && !q.note && q.lyric === x.lyric) q.note = x.note; });
   LS.set('qs', Q); LS.set('noteVer', 1);
+}
+// 例題を1回だけリストの先頭に入れる（端末に保存済みの問題はそのまま残す。同じお題を自分で入れていたら足さない）
+if(LS.get('exVer', 0) < 1){
+  SAMPLES.filter(x => x.example).forEach(x => {
+    const mine = Q.some(q => !q.example && nz(q.title) === nz(x.title));
+    const old = Q.filter(q => q.example && nz(q.title) === nz(x.title));
+    Q = Q.filter(q => !old.includes(q));
+    if(!mine) Q.unshift(old[0] || { id: newId(), ...x });
+  });
+  LS.set('qs', Q); LS.set('exVer', 1);
 }
 const saveQ = () => LS.set('qs', Q);
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
@@ -494,7 +505,7 @@ function resultsPatch(ok, step){
   const pts = curPts(step);
   Object.keys(ok).forEach(pid => { if(ok[pid]) results[pid] = { step, pts }; });
   const scores = { ...(H.base || {}) };
-  Object.keys(results).forEach(pid => { scores[pid] = (scores[pid] || 0) + results[pid].pts; });
+  if(!H.ex) Object.keys(results).forEach(pid => { scores[pid] = (scores[pid] || 0) + results[pid].pts; });   // 例題は得点に入れない
   return { results, scores, last: { step, ok }, phase: 'closed' };
 }
 $('hClose').onclick = () => guard(async () => {
@@ -540,7 +551,7 @@ function startQuestion(idx){
   const base = { ...(H.scores || {}) };
   const order = panels.map((_,k) => k);
   if(q.shuffle) for(let k = order.length - 1; k > 0; k--){ const r = Math.floor(Math.random() * (k + 1)); [order[k], order[r]] = [order[r], order[k]]; }
-  saveH({ draft: null, qid: newId(), qsrc: q.id, qno: (H.qno || 0) + 1, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
+  saveH({ draft: null, qid: newId(), qsrc: q.id, qno: (H.qno || 0) + (q.example ? 0 : 1), ex: !!q.example, n: panels.length, step: 0, shown: {}, results: {}, base, scores: base,
     last: null, answer: null, phase: 'wait', pts: ptsFor(1, panels.length, H.top, H.dec), newIdx: -1, order: order.join(',') });
   q.used = true; saveQ(); renderQList();
   try{ $('hPhase').scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){}
@@ -571,7 +582,8 @@ function renderHost(){
   const m = map[H.phase] || map.idle; ph.textContent = m[0]; ph.style.background = m[1];
   const hl = remainSec(H); if(hl != null) ph.textContent = `${H.step}枚目　回答受付中　残り ${hl}秒`;
   if(H.phase === 'closed' && (H.step || 0) >= (H.n || 0) && !Object.keys(H.results || {}).length) ph.textContent = `${H.n}枚目まで正解者なし（0点）。「答えを発表」→「次の問題へ」`;
-  $('hQTitle').textContent = curQ ? `第${H.qno}問　${curQ.title}` : (H.qid ? `第${H.qno}問` : '―');
+  const qLabel = H.ex ? '例題（得点に入りません）' : `第${H.qno}問`;
+  $('hQTitle').textContent = curQ ? `${qLabel}　${curQ.title}` : (H.qid ? qLabel : '―');
   $('hQSub').textContent = H.qid ? `${H.step||0}／${H.n}枚` : '';
   const nextStep = H.phase === 'open' ? H.step : (H.step||0) + 1;
   $('hPts').textContent = H.qid && H.phase !== 'reveal' && nextStep <= H.n ? (H.phase === 'open' ? `いま正解で ${curPts(H.step)}点` : `次のパネルで ${curPts(nextStep)}点`) : '';
@@ -671,9 +683,11 @@ function renderNote(){
   $('sNote').textContent = `例（${n}枚の問題）：${ex}…　最低でも1点です。`;
 }
 function renderQList(){
+  let no = 0;
   $('qList').innerHTML = Q.length ? Q.map((q,i) => {
     const cur = H && q.id === H.qsrc;
-    return `<div class="qrow${cur?' cur':''}${q.used && !cur && !prepMode?' done':''}"><span class="qn">${i+1}</span><span class="qt">${esc(q.title)}</span>
+    const qn = q.example ? '例' : String(++no);
+    return `<div class="qrow${cur?' cur':''}${q.used && !cur && !prepMode?' done':''}"><span class="qn">${qn}</span><span class="qt">${q.example ? '【例題】' : ''}${esc(q.title)}</span>
       <span class="qp">${splitPanels(q.lyric).length}枚</span><button class="btn sm" data-edit="${i}">編集</button>${prepMode ? '' : `<button class="btn sm" data-start="${i}">出題</button>`}</div>`;
   }).join('') : '<div class="muted">まだ問題がありません</div>';
 }
@@ -701,7 +715,7 @@ $('qAdd').onclick = () => openEdit(-1);
 $('qSamples').onclick = () => {
   const have = new Set(Q.map(q => nz(q.title)));
   const add = SAMPLES.filter(x => !have.has(nz(x.title))).map(x => ({ id: newId(), ...x }));
-  Q.push(...add); saveQ(); renderQList();
+  Q.unshift(...add.filter(x => x.example)); Q.push(...add.filter(x => !x.example)); saveQ(); renderQList();
   $('qSampleNote').textContent = add.length ? `サンプルを${add.length}問入れました。` : 'サンプルはもう全部入っています。';
 };
 $('eCancel').onclick = () => $('qEdit').classList.add('hidden');
@@ -714,12 +728,12 @@ $('eSave').onclick = () => {
   if(H && editIdx >= 0 && Q[editIdx].id === H.qsrc){ curQ = Q[editIdx]; renderHost(); }
 };
 $('eDel').onclick = () => { if(editIdx >= 0 && confirm('この問題を削除しますか？')){ Q.splice(editIdx, 1); saveQ(); $('qEdit').classList.add('hidden'); renderQList(); } };
-$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,note,shuffle}) => ({title,alias,artist,lyric,note:note||'',shuffle:!!shuffle}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
+$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,note,shuffle,example}) => ({title,alias,artist,lyric,note:note||'',shuffle:!!shuffle,...(example?{example:true}:{})}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
 $('ioImport').onclick = () => {
   try{
     const arr = JSON.parse($('ioText').value);
     if(!Array.isArray(arr)) throw 0;
-    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), note: String(x.note||''), lyric: String(x.lyric), shuffle: !!x.shuffle }));
+    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), note: String(x.note||''), lyric: String(x.lyric), shuffle: !!x.shuffle, ...(x.example === true ? { example: true } : {}) }));
     Q.push(...add); saveQ(); renderQList(); $('ioErr').textContent = `${add.length}問を読み込みました`;
   }catch(e){ $('ioErr').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください'; }
 };
@@ -762,7 +776,7 @@ function monSounds(a, b){
 }
 function renderMonitor(){
   if(!M) return;
-  $('mNo').textContent = M.qno ? `第${M.qno}問` : '連想ワードクイズ';
+  $('mNo').textContent = M.ex && M.qid ? '例題' : (M.qno ? `第${M.qno}問` : '連想ワードクイズ');
   const st = $('mStat'), n = M.n || 0;
   const lastHits = M.last ? Object.values(M.last.ok || {}).filter(Boolean).length : 0;
   const map = { idle:['まもなく開始','var(--st-wait)'], wait:['これは何？','var(--st-wait)'], open:[`${M.step}枚目　回答受付中！`,'var(--st-open)'], judging:[`${M.step}枚目　締め切り　判定中…`,'var(--st-judge)'], closed:[lastHits ? `${M.step}枚目　正解 ${lastHits}人！` : `${M.step}枚目　正解者なし`, lastHits ? 'var(--st-done)' : 'var(--st-wait)'], reveal:['正解発表','var(--st-reveal)'] };
