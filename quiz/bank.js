@@ -209,6 +209,7 @@ export function setupBank(o){
     if(!link){
       box.append(el('div', { style: 'font-weight:700; margin-bottom:4px' }, '合言葉でクラウドに保存'),
         el('div', { className: 'muted' }, `今は、この端末にだけ保存されています。合言葉（${MIN_LEN}文字以上）を決めて入れると、問題がクラウドにも保存され、別のスマホやPCで同じ合言葉を入れると同じ問題が出ます。歌詞・連想・顔当ての3つで共通です。`));
+      if(noteText) box.append(el('div', { className: 'muted', style: 'margin-top:4px' }, noteText));
       const inp = el('input', { type: 'text', placeholder: `合言葉（${MIN_LEN}文字以上）`, autocomplete: 'off', spellcheck: false });
       inp.setAttribute('autocapitalize', 'off'); inp.style.marginTop = '8px';
       const err = el('div', { className: 'err' });
@@ -249,7 +250,17 @@ export function setupBank(o){
       if(unsub){ unsub(); unsub = null; }
       jset(LINK_KEY, null); link = null; noteText = ''; status = ''; draw();
     };
-    row.append(re, off); box.append(row);
+    const del = el('button', { className: 'btn sm' }, 'クラウドから消す');
+    del.onclick = async () => {
+      if(!confirm('このクイズの問題を、合言葉のクラウドから消しますか？\n（この端末の問題は残ります。この端末の合言葉も外れます。ほかの端末で同じ合言葉を使っていると、その端末の問題がまた保存されます）')) return;
+      try{
+        await o.fb.remove(o.fb.ref(o.db, base(link.id) + P));
+        if(imgField) await o.fb.remove(o.fb.ref(o.db, base(link.id) + 'fcimg'));
+      }catch(e){ alert('消せませんでした。通信を確かめてください'); return; }
+      if(unsub){ unsub(); unsub = null; }
+      jset(syncKey, null); jset(LINK_KEY, null); link = null; status = ''; noteText = 'クラウドから消して、この端末の合言葉を外しました。'; draw();
+    };
+    row.append(re, off, del); box.append(row);
   }
 
   draw();
