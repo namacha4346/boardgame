@@ -11,9 +11,10 @@ const FIXED_CONFIG = {
 
 import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
-import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp }
+import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
 import { unlockPrep } from "./preplock.js";
+import { setupBank } from "./bank.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -409,7 +410,8 @@ if(LS.get('exVer', 0) < 1){
   });
   LS.set('qs', Q); LS.set('exVer', 1);
 }
-const saveQ = () => LS.set('qs', Q);
+let bank = null;   // クラウド保存（下の setupBank）
+const saveQ = () => { LS.set('qs', Q); if(bank) bank.changed(); };
 // いまの問題のパネル（シャッフルしたときは出題時の並び）
 function curPanels(){
   if(!curQ) return [];
@@ -945,6 +947,17 @@ function route(){
   else goHome();
 }
 window.addEventListener('hashchange', () => location.reload());
+// =====================================================================
+// 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
+// =====================================================================
+bank = setupBank({
+  page: 'rs', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID,
+  getQ: () => Q,
+  setQ(arr){ Q = arr; LS.set('qs', Q); if(curQ) curQ = Q.find(q => q.id === curQ.id) || curQ; renderQList(); renderPrepLine(); },
+  isSample: q => SAMPLES.some(x => x.title === q.title && x.lyric === q.lyric),
+  keyOf: q => nz(q.title) + '|' + q.lyric,
+  isEditing: () => !$('qEdit').classList.contains('hidden')
+});
 route();
 
 // テストから使う

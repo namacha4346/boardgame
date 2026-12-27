@@ -83,6 +83,42 @@
         }
       }
     },
+    "banks": {
+      "$k": {
+        ".read": "auth != null && $k.matches(/^[0-9a-f]{64}$/)",
+        ".write": "auth != null && $k.matches(/^[0-9a-f]{64}$/)",
+        "ly": {
+          ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
+          "t": { ".validate": "newData.isNumber()" },
+          "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "$other": { ".validate": false }
+        },
+        "rs": {
+          ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
+          "t": { ".validate": "newData.isNumber()" },
+          "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "$other": { ".validate": false }
+        },
+        "fc": {
+          ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
+          "t": { ".validate": "newData.isNumber()" },
+          "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "$other": { ".validate": false }
+        },
+        "fcimg": {
+          "$h": {
+            ".validate": "$h.matches(/^[0-9a-f]{32}$/) && newData.hasChildren(['iv', 'd'])",
+            "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     "snow": {
       ".read": "auth != null"
     }

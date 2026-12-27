@@ -11,9 +11,10 @@ const FIXED_CONFIG = {
 
 import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
-import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp }
+import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
 import { unlockPrep } from "./preplock.js";
+import { setupBank } from "./bank.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -459,9 +460,12 @@ let Q = LS.get('qs', null);
 if(!Array.isArray(Q)) Q = SAMPLES.map(x => ({ id: newId(), ...x }));
 Q.forEach(q => { if(q.sample && !q.img) q.img = sampleImg(q.sample); });
 // 問題リストはこの端末に保存する（サンプルの絵は保存せず、開くたびに描き直す）
+let bank = null;   // クラウド保存（下の setupBank）
+const saveLocalQ = () => LS.set('qs', Q.map(q => q.sample ? { ...q, img: '' } : q));
 function saveQ(){
-  const ok = LS.set('qs', Q.map(q => q.sample ? { ...q, img: '' } : q));
-  if(!ok) alert('この端末の保存容量がいっぱいで、問題リストを保存できませんでした。使わない問題を削除してから、もう一度保存してください。');
+  const ok = saveLocalQ();
+  if(bank) bank.changed();
+  if(!ok) alert(localStorage.getItem('quizBank') ? 'この端末の保存容量がいっぱいで、この端末には保存できませんでした。合言葉のクラウドには保存します。' : 'この端末の保存容量がいっぱいで、問題リストを保存できませんでした。使わない問題を削除するか、問題リストの上の「合言葉でクラウドに保存」を使ってください。');
   return ok;
 }
 // 写真を9つのマスに切り分ける（出題中は、開いたマスの画像だけを部屋に書く）
@@ -1076,6 +1080,19 @@ function route(){
   else goHome();
 }
 window.addEventListener('hashchange', () => location.reload());
+// =====================================================================
+// 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
+// =====================================================================
+bank = setupBank({
+  page: 'fc', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID,
+  getQ: () => Q,
+  setQ(arr){ Q = arr; saveLocalQ(); if(curQ) curQ = Q.find(q => q.id === curQ.id) || curQ; renderQList(); renderPrepLine(); },
+  toCloud: q => q.sample ? { ...q, img: '' } : q,
+  fromCloud: q => q.sample && !q.img ? { ...q, img: sampleImg(q.sample) } : q,
+  isSample: q => !!q.sample,
+  keyOf: q => q.sample ? 's:' + q.sample : nz(q.title) + '|' + String(q.img || '').length + String(q.img || '').slice(-40),
+  isEditing: () => !$('qEdit').classList.contains('hidden')
+});
 route();
 
 // テストから使う

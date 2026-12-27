@@ -11,9 +11,10 @@ const FIXED_CONFIG = {
 
 import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
-import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp }
+import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
 import { unlockPrep } from "./preplock.js";
+import { setupBank } from "./bank.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -397,7 +398,8 @@ if(LS.get('noteVer', 0) < 1){
   Q.forEach(q => { const x = by.get(q.title); if(x && !q.note && q.lyric === x.lyric) q.note = x.note; });
   LS.set('qs', Q); LS.set('noteVer', 1);
 }
-const saveQ = () => LS.set('qs', Q);
+let bank = null;   // クラウド保存（下の setupBank）
+const saveQ = () => { LS.set('qs', Q); if(bank) bank.changed(); };
 // 並び順を「連想しにくい→しやすい」に直す前のサンプルが残っていたら、新しい並びにする
 const OLD_ORDER = ['父母/友がき/雨/夢/川/山/小鮒/うさぎ/忘れがたき', '夕日/錦/波/松/蔦/楓/裾模様/赤や黄色/山紅葉', '火影/蛙/かねの音/入り日/山の端/霞/春風/夕月/菜の花畠', '月の色/星のかげ/雲/昔/貝の色/風の音/寄する波/さまよえば/浜辺', '古巣/丸い眼/いい子/山/なぜ/かわいい/子/七つ/からす', '生まれて/飛ばずに/風/すぐに/屋根/こわれて/消えた/とんだ/とばそ'];
 Q.forEach(q => { if(!OLD_ORDER.includes(q.lyric)) return; const nw = SAMPLES.find(x => x.title === q.title); if(nw){ q.lyric = nw.lyric; LS.set('qs', Q); } });
@@ -933,6 +935,17 @@ function route(){
   else goHome();
 }
 window.addEventListener('hashchange', () => location.reload());
+// =====================================================================
+// 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
+// =====================================================================
+bank = setupBank({
+  page: 'ly', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID,
+  getQ: () => Q,
+  setQ(arr){ Q = arr; LS.set('qs', Q); if(curQ) curQ = Q.find(q => q.id === curQ.id) || curQ; renderQList(); renderPrepLine(); },
+  isSample: q => SAMPLES.some(x => x.title === q.title && x.lyric === q.lyric),
+  keyOf: q => nz(q.title) + '|' + q.lyric,
+  isEditing: () => !$('qEdit').classList.contains('hidden')
+});
 route();
 
 // テストから使う
