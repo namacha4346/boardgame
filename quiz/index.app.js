@@ -15,9 +15,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228e";
-import { setupBank } from "./bank.js?v=20261228e";
-import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228e";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228f";
+import { setupBank } from "./bank.js?v=20261228f";
+import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228f";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
@@ -407,7 +407,8 @@ async function startHost(){
     const ks = await get(ref(db,'rooms/'+room+'/secret/mkey')); MKEY = ks.val() || '';
     if(!MKEY){ MKEY = newPid() + newPid(); await set(ref(db,'rooms/'+room+'/secret/mkey'), MKEY); }
   }catch(e){ MKEY = ''; } }
-  if(LS.get('prepFor', null) === room){ LS.del('prepFor'); await addPrepToRoom(); }
+  // 準備した問題は裏で入れる（通信が遅くても司会画面をすぐ出す）。入れ終わってから印を消すので、途中で開き直しても入る
+  if(LS.get('prepFor', null) === room){ addPrepToRoom().then(n => { if(n) LS.del('prepFor'); }); }
   show('host'); audio();
   $('hCode').textContent = room; $('hCodeBig').textContent = room;
   const link = joinLink(room); $('hLink').textContent = link;
@@ -829,7 +830,7 @@ function renderQList(){
     $('qAuto').checked = !!H.autoAns; $('qTts').checked = H.tts!==false;
   }
   const box=$('qList'); box.innerHTML='';
-  if(!Q.length){ box.innerHTML='<div class="muted">下のフォームから問題を追加してください</div>'; return; }
+  if(!Q.length){ box.innerHTML='<div class="muted">'+(prepMode ? '下のフォームから問題を追加してください' : '問題がありません。「準備した問題を入れる」で入れられます')+'</div>'; return; }
   tbar.render();
   let vis = 0;
   Q.forEach((q,i)=>{
