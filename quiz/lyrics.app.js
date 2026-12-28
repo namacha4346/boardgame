@@ -430,6 +430,7 @@ async function startHost(code){
   room = code; LS.set('hostRoom', code);
   placeQ(false);
   history.replaceState(null, '', baseUrl());
+  $('host').classList.add('loading'); $('host').inert = true; $('hPhase').textContent = '読み込み中…'; $('hPhase').style.background = 'var(--st-wait)';   // 部屋の状態を読み終わるまでは押せない
   show('host'); keepAwake();
   $('hCode').textContent = code; $('hBigCode').textContent = code;
   const link = joinLink(code);
@@ -444,6 +445,7 @@ async function startHost(code){
   onValue(stateRef(), s => {
     H = s.val();
     if(!H){ $('hPhase').textContent = 'この部屋は見つかりません'; return; }
+    $('host').classList.remove('loading'); $('host').inert = false;
     H.shown = H.shown || {}; H.scores = H.scores || {}; H.base = H.base || {}; H.results = H.results || {};
     if($('sTop').dataset.init !== '1'){ $('sTop').value = H.top || ''; $('sDec').value = H.dec == null ? 1 : H.dec; $('sLimit').value = limitOf(H); $('sTop').dataset.init = '1'; }
     curQ = Q.find(q => q.id === H.qsrc) || null;

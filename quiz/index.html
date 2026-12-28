@@ -34,6 +34,9 @@
   input[type=text], input[type=password], textarea{font:inherit; width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink)}
   textarea{min-height:150px; font-family:ui-monospace,Menlo,monospace; font-size:12px}
   .hidden{display:none !important}
+  /* 司会画面：部屋の状態を読み終わるまでは押せなくする */
+  #host.loading button, #host.loading input, #host.loading textarea, #host.loading select, #host.loading summary{opacity:.4; pointer-events:none}
+  .mainrow .btn{font-size:20px; padding:16px 8px}
   .dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#aaa; margin-right:6px; vertical-align:middle}
   .dot.on{background:#2f9e5b}
   .err{color:#e5484d; font-size:13px; margin-top:6px}
@@ -418,11 +421,14 @@
   </div>
 
   <!-- 司会 -->
-  <section id="host" class="hidden">
+  <section id="host" class="hidden loading">
     <h1>司会席 <span class="muted" style="font-weight:400">部屋 <b id="hCode"></b>　第<span id="hRound">0</span>問　<span class="dot" id="hDot"></span></span></h1>
-    <div class="bigstate" id="hState">待機中</div>
-    <div class="row" style="margin-bottom:12px">
+    <div class="bigstate" id="hState" style="background:var(--st-wait)">読み込み中…</div>
+    <div class="row judge mainrow" style="margin-bottom:12px">
       <button class="btn primary" id="hNext">次の問題（受付開始）</button>
+      <button class="btn primary hidden" id="hMainClose">締め切る</button>
+      <button class="btn ok hidden" id="hMainOk">⭕ 正解</button>
+      <button class="btn ng hidden" id="hMainNg">❌ 不正解</button>
     </div>
 
     <div class="card" id="hCurCard">
@@ -584,6 +590,6 @@
   </section>
 </div>
 
-<script type="module" src="index.app.js?v=20261228k"></script>
+<script type="module" src="index.app.js?v=20261228l"></script>
 </body>
 </html>

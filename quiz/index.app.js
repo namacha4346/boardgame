@@ -466,6 +466,7 @@ async function startHost(){
   }catch(e){ MKEY = ''; } }
   // 準備した問題は裏で入れる（通信が遅くても司会画面をすぐ出す）。入れ終わってから印を消すので、途中で開き直しても入る
   if(LS.get('prepFor', null) === room){ addPrepToRoom().then(n => { if(n) LS.del('prepFor'); }); }
+  $('host').inert = true;   // 部屋の状態を読み終わるまでは押せない（開き直した直後に「待機中」に見えて押し間違えないように）
   show('host'); audio();
   $('hCode').textContent = room; $('hCodeBig').textContent = room;
   const link = joinLink(room); $('hLink').textContent = link;
@@ -486,6 +487,7 @@ async function startHost(){
   if(nm && nm.room===room) LS.del('newMode');
   H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{}; H.solo = H.solo||{}; if(H.mode!=='solo') H.mode='team';
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
+  $('host').classList.remove('loading'); $('host').inert = false;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.qmode!=='voice' && H.qmode!=='text') H.qmode = 'text';
   syncClock(); setInterval(syncClock, 60000); resyncOnWake(syncClock);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); qLoaded = true; renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
@@ -700,6 +702,10 @@ $('hNg').onclick = () => {
   renderHost(); save();
 };
 $('hClose').onclick = () => { H.phase='closed'; H.result=null; H.answerer=null; renderHost(); save(); };
+// 一番上の大きいボタン：受付中は「締め切る」、回答中は○×、判定のあとだけ「次の問題」
+$('hMainClose').onclick = () => $('hClose').onclick();
+$('hMainOk').onclick = () => $('hOk').onclick();
+$('hMainNg').onclick = () => $('hNg').onclick();
 [2,3,4].forEach(n => $('hT'+n).onclick = () => setMode('team', n));
 $('hSolo').onclick = () => setMode('solo');
 $('hSound').onclick = () => { soundOn=!soundOn; LS.set('sound',soundOn); renderHost(); };
@@ -745,6 +751,11 @@ function renderHost(){
     ol.appendChild(li);
   });
   $('hOk').disabled = $('hNg').disabled = !(H.phase==='open' && a);
+  const main = H.phase==='open' ? (a ? 'judge' : 'close') : 'next';
+  $('hNext').classList.toggle('hidden', main!=='next');
+  $('hMainClose').classList.toggle('hidden', main!=='close');
+  $('hMainOk').classList.toggle('hidden', main!=='judge');
+  $('hMainNg').classList.toggle('hidden', main!=='judge');
   $('hReopen').disabled = H.phase==='idle';
   $('hClose').disabled = H.phase!=='open';
 
