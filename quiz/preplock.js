@@ -4,7 +4,7 @@
 // 形式：pbkdf2$<回数>$<salt(base64)>$<hash(base64)>。空のときは鍵なし（画面の上で設定用の文字を作れる）。
 export const PREP_PW = 'pbkdf2$150000$Iq2rugqSLboUIjmnjfwXHA==$wblS2BKCr+X8uaQ3krGVBNSGpddmMFa7kQ5JJ93K2q4=';
 
-import { forgetLink } from './bank.js';
+import { forgetLink } from './bank.js?v=20261228a';
 
 const OK_KEY = 'quizPrepOk';   // この端末で開けたことの印（同じサイトの4つのクイズで共通）
 const ITER = 150000;
