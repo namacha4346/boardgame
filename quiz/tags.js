@@ -41,7 +41,7 @@ export function tagBar(box, getQ, textOf, onChange, hint){
     box.classList.toggle('hidden', getQ().length < 2 && !list.length);
     chips.innerHTML = list.length
       ? `<button data-tag="" class="${sel ? '' : 'on'}">すべて</button>` + list.map(([t, n]) => `<button data-tag="${escH(t)}" class="${t === sel ? 'on' : ''}">#${escH(t)} <small>${n}</small></button>`).join('')
-      : '<span class="muted" style="font-size:12px">問題の「編集」でタグを付けると、ここでタグごとに絞り込めます</span>';
+      : `<span class="muted" style="font-size:12px">${escH(hint || '問題の「編集」でタグを付けると、ここでタグごとに絞り込めます')}</span>`;
   }
   return { match, render, active: () => !!(sel || word.trim()) };
 }

@@ -856,7 +856,7 @@ function renderQList(){
   if(!vis) box.innerHTML='<div class="muted">当てはまる問題がありません</div>';
 }
 // タグで絞り込む欄（tags.js）
-const tbar = tagBar($('qTagBar'), () => Q, q => (q.text || '') + ' ' + (q.answer || '') + ' ' + (q.note || ''), () => renderQList());
+const tbar = tagBar($('qTagBar'), () => Q, q => (q.text || '') + ' ' + (q.answer || '') + ' ' + (q.note || ''), () => renderQList(), '問題の行の「#」でタグを付けると、ここでタグごとに絞り込めます');
 
 // ----- 問題の準備（部屋を作る前に、この端末に問題リストを作っておく） -----
 // 文字は localStorage（hy.prep）、画像・音は容量の大きい IndexedDB（hyPrep）に保存する。
