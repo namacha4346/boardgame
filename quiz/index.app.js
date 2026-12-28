@@ -201,6 +201,31 @@ const joinLink = code => {
 let room = '', isHost = false, monConnected = false;
 // 問題文の表示文字数／音の再生位置（司会とモニターで同じ計算）
 function revealElapsed(rv){ if(!rv) return 0; const now = (rv.paused!=null) ? rv.paused : serverNow(); return Math.max(0, now - rv.start); }
+// ----- 押しが届いた瞬間に、その画面で文字を止める（司会の端末が回答者を決めるのを待たない） -----
+// モニターと回答者のスマホは、押しの記録（buzz）を自分でも見て、いちばん早い押しの時刻で文字送りを止めて表示する。
+// 押した本人のスマホは押した瞬間に止める。司会が止めた位置（state.rv.paused）が届いたら、そちらに合わせる。
+const LB = { round: null, buzz: {}, mine: null, unsub: null, onChange: null };
+function watchBuzz(round){
+  if(LB.round === round) return;
+  if(LB.unsub){ LB.unsub(); LB.unsub = null; }
+  LB.round = round; LB.buzz = {}; LB.mine = null;
+  if(round == null || !room) return;
+  LB.unsub = onValue(ref(db,'rooms/'+room+'/buzz/'+round), s => { LB.buzz = s.val() || {}; if(LB.onChange) LB.onChange(); }, () => {});
+}
+function effRv(st){
+  const rv = st && st.rv;
+  if(!rv || rv.full || rv.paused != null || st.phase !== 'open' || LB.round !== st.round) return rv;
+  const from = rv.resumed || rv.start, locked = Array.isArray(st.locked) ? st.locked : [], nT = Number(st.nTeams) || 99;
+  let t = Infinity;
+  const list = Object.values(LB.buzz || {}); if(LB.mine) list.push(LB.mine);
+  for(const b of list){
+    if(!b || typeof b !== 'object') continue;
+    const team = Number(b.team); if(!(team >= 0 && team < nT) || locked.includes(team)) continue;
+    const pt = pressTime(b); if(typeof pt !== 'number' || pt < from - 50) continue;
+    if(pt < t) t = pt;
+  }
+  return t === Infinity ? rv : { ...rv, paused: Math.max(rv.start, t) };
+}
 function revealCount(rv, text, speed){ const L=[...(text||'')].length; if(!rv || rv.full) return L; return Math.min(L, Math.floor(revealElapsed(rv) * (speed||8) / 1000)); }
 
 // ---------- 時計あわせ（サーバー時刻との差を測る） ----------
@@ -269,8 +294,9 @@ function renderPQ(){
   $('player').classList.toggle('hasQ', !!q);
   box.classList.toggle('hidden', !q);
   if(!q){ if(box.dataset.k!=='none'){ box.dataset.k='none'; $('pQText').textContent=''; $('pQImg').innerHTML=''; } return; }
-  const chars = [...(q.text||'')], n = revealCount(S.rv, q.text, S.speed);
-  const paused = !!(S.rv && S.rv.paused!=null);
+  const rv = effRv(S);
+  const chars = [...(q.text||'')], n = revealCount(rv, q.text, S.speed);
+  const paused = !!(rv && rv.paused!=null);
   const imgKey = q.type==='image' ? (pImg && pImg.id===q.id ? 'img' : (pImgOk ? 'wait' : 'no')) : '';
   const k = q.id+':'+n+':'+paused+':'+imgKey+':'+(S.round||0);
   if(box.dataset.k===k) return;
@@ -301,7 +327,8 @@ function teamsShown(){
 function startJoin(){
   show('join'); $('jCode').textContent = '部屋 '+room;
   $('nameInput').value = me.name||'';
-  onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); stLoaded = true; renderPicks(); renderPlayer(); });
+  LB.onChange = renderPQ;
+  onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); stLoaded = true; watchBuzz(S ? S.round : null); renderPicks(); renderPlayer(); });
   // いまの問題の画像（Firebase のルールを貼る前は読めないので、そのときは「モニターを見てください」と出す）
   onValue(ref(db,'rooms/'+room+'/pqm'), s => { const v = s.val(); pImg = v && typeof v.url==='string' && /^data:image\/(jpeg|png|gif|webp);base64,/.test(v.url) ? { id: String(v.id||''), url: v.url } : null; pImgOk = true; renderPQ(); },
     () => { pImg = null; pImgOk = false; renderPQ(); });
@@ -380,9 +407,11 @@ $('bigBtn').addEventListener('pointerdown', e => {
   e.preventDefault();
   if($('bigBtn').disabled || !S || myTeam()==null) return;
   myPressRound = S.round;
+  if(LB.round === S.round) LB.mine = { t: tPress + offset, team: myTeam(), synced: true };   // 自分の画面は押した瞬間に文字を止める
   set(ref(db,'rooms/'+room+'/buzz/'+S.round+'/'+myId), {
     t: tPress + offset, srv: serverTimestamp(), team: myTeam(), name: me.name, uid: UID, synced
   }).catch(()=>{});
+  renderPQ();
   sfx.press(); try{ navigator.vibrate && navigator.vibrate(60); }catch(err){}
   renderPlayer();
 });
@@ -956,7 +985,7 @@ function speak(text, speed){
 }
 function ttsTick(q){
   if(!TTS) return;
-  const rv = M.rv;
+  const rv = effRv(M);
   const want = ttsReady && M.tts!==false && q && q.type!=='audio' && rv && !rv.full && rv.paused==null
     && serverNow() >= rv.start && !M.showAns && M.phase==='open';
   const key = want ? q.id+':'+M.round+':'+(rv.resumed||0) : null;
@@ -986,7 +1015,7 @@ async function startMonitor(){
   onValue(ref(db,'.info/connected'), s => { if(s.val()){ set(mr, true).catch(()=>{}); onDisconnect(mr).remove(); } });
   syncClock(); setInterval(syncClock, 60000); resyncOnWake(syncClock);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { MQ = arr(s.val()); });
-  onValue(ref(db,'rooms/'+room+'/state'), s => { const st = norm(s.val()); monSounds(mPrev, st); mPrev = M = st; renderMonitor(); });
+  onValue(ref(db,'rooms/'+room+'/state'), s => { const st = norm(s.val()); monSounds(mPrev, st); mPrev = M = st; watchBuzz(M ? M.round : null); renderMonitor(); });
   const loop = () => { monTick(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 }
 function monSounds(a, b){
@@ -1084,12 +1113,13 @@ function monTick(){
   const box=$('mText');
   if(!q){ if(box.dataset.k!=='none'){ box.textContent=''; box.dataset.k='none'; } }
   else {
-    const n = revealCount(M.rv, q.text, M.speed);
-    const k = q.id+':'+n+':'+(M.rv&&M.rv.paused!=null);
+    const mrv = effRv(M);
+    const n = revealCount(mrv, q.text, M.speed);
+    const k = q.id+':'+n+':'+(mrv&&mrv.paused!=null);
     if(box.dataset.k!==k){
       box.dataset.k=k; box.textContent=[...(q.text||'')].slice(0,n).join('');
       const L=[...(q.text||'')].length;
-      if(n<L && !(M.rv && M.rv.paused!=null)){ const c=document.createElement('span'); c.className='caret'; box.appendChild(c); }
+      if(n<L && !(mrv && mrv.paused!=null)){ const c=document.createElement('span'); c.className='caret'; box.appendChild(c); }
     }
   }
   // 音の問題
@@ -1098,7 +1128,7 @@ function monTick(){
     const url = q && q.type==='audio' ? mMedia[q.id] : null;
     if(!url){ if(!au.paused) au.pause(); $('mAudio').classList.remove('play'); return; }
     if(au.dataset.id!==q.id){ au.src=url; au.dataset.id=q.id; }
-    const rv=M.rv, el=revealElapsed(rv)/1000;
+    const rv=effRv(M), el=revealElapsed(rv)/1000;
     const playing = rv && rv.paused==null && serverNow() >= rv.start && !(au.duration && el >= au.duration);
     if(playing){
       if(au.paused){ try{ au.currentTime = el; }catch(e){} au.play().catch(()=>{}); }
