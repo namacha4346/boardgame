@@ -13,7 +13,7 @@ const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&
 export const tagChips = q => tagsOf(q).map(t => `<span class="qtag">#${escH(t)}</span>`).join('');
 
 // box：絞り込みの欄を入れる要素。getQ()：問題リスト。textOf(q)：言葉で探すときの対象の文字。onChange()：絞り込みが変わったとき
-export function tagBar(box, getQ, textOf, onChange){
+export function tagBar(box, getQ, textOf, onChange, hint){
   let sel = '', word = '';
   box.innerHTML = '';
   box.className = 'tagbar';
