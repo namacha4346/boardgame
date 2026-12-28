@@ -30,7 +30,7 @@ const LS = {
 };
 const arr = x => Array.isArray(x) ? x : (x && typeof x==='object' ? Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]) : []);
 function norm(st){ if(!st || typeof st!=='object') return null; st.teams=arr(st.teams); st.order=arr(st.order); st.locked=arr(st.locked); st.judged=st.judged||{}; st.solo=(st.solo && typeof st.solo==='object') ? st.solo : {}; if(!st.teams.length && st.mode!=='solo') return null; return st; }
-const show = id => { ['setup','home','prep','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); };
+const show = id => { ['setup','home','prep','join','player','host','monitor'].forEach(s => $(s).classList.toggle('hidden', s!==id)); if(typeof keepAwake==='function') keepAwake(); };
 
 // ---------- 設定の読み込み ----------
 function parseConfig(text){
@@ -1011,6 +1011,16 @@ $('prepOpen').onclick = openPrep;
 $('prepBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); location.reload(); };
 $('prepMakeSolo').onclick = () => makeRoom('solo');
 $('prepMakeTeam').onclick = () => makeRoom('team');
+
+// ----- 画面が消えないようにする（回答者・司会・モニター。対応している端末だけ）-----
+var wakeLock = null;   // var：表示を切り替える show() から、読み込みの途中でも呼べるように
+async function keepAwake(){
+  if(!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  if(['player','host','monitor'].every(id => $(id).classList.contains('hidden'))) return;
+  try{ wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') keepAwake(); });
+document.addEventListener('click', () => keepAwake(), true);
 
 // =========================================================
 // モニター（会場に映す）
