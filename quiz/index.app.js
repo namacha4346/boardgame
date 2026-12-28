@@ -15,9 +15,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228g";
-import { setupBank } from "./bank.js?v=20261228g";
-import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228g";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228f";
+import { setupBank } from "./bank.js?v=20261228f";
+import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228f";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
