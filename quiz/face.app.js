@@ -13,9 +13,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228d";
-import { setupBank } from "./bank.js?v=20261228d";
-import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228d";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228e";
+import { setupBank } from "./bank.js?v=20261228e";
+import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228e";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1073,6 +1073,7 @@ const prepCards = [$('qList').closest('.card'), $('qEdit'), $('ioText').closest(
 });
 function placeQ(toPrep){
   prepMode = !!toPrep;
+  $('qAdd').classList.toggle('hidden', !prepMode);   // 問題の追加は準備画面だけ（部屋の中では追加しない）
   prepCards.forEach(c => { if(toPrep) $('prepBox').appendChild(c.node); else c.mark.after(c.node); });
 }
 function renderPrepLine(){

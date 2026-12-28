@@ -458,6 +458,7 @@
         <div id="qList" style="margin-top:8px"></div>
         <button class="btn hidden" id="qFromPrep" style="width:100%; margin-top:8px">準備した問題を入れる</button>
         <button class="btn" id="qSample" style="width:100%; margin-top:8px">🎲 サンプル問題を入れる（12問）</button>
+        <div id="qAddBox">
         <div style="font-weight:700; margin:14px 0 6px">問題を追加</div>
         <div class="seg" id="qType">
           <button data-t="text" class="on">📝 文字</button>
@@ -473,7 +474,6 @@
           <input type="file" id="qFile">
           <div class="muted" id="qFileInfo"></div>
         </div>
-        <div class="err" id="qErr"></div>
         <button class="btn primary" id="qAdd" style="width:100%; margin-top:8px">追加する</button>
         <details style="margin-top:12px">
           <summary class="muted">まとめて貼り付ける（文字の問題）</summary>
@@ -481,6 +481,8 @@
           <textarea id="qBulk" style="font-family:inherit; font-size:14px; min-height:110px"></textarea>
           <button class="btn" id="qBulkAdd" style="width:100%; margin-top:8px">まとめて追加</button>
         </details>
+        </div>
+        <div class="err" id="qErr"></div>
         <div id="qRoomOpts">
         <div class="row" style="margin-top:12px; align-items:center">
           <span class="muted" style="flex:0 0 auto">問題文の流れる速さ</span>
@@ -559,6 +561,6 @@
   </section>
 </div>
 
-<script type="module" src="index.app.js?v=20261228d"></script>
+<script type="module" src="index.app.js?v=20261228e"></script>
 </body>
 </html>

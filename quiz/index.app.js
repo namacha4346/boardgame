@@ -15,9 +15,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228d";
-import { setupBank } from "./bank.js?v=20261228d";
-import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228d";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228e";
+import { setupBank } from "./bank.js?v=20261228e";
+import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228e";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
@@ -821,6 +821,7 @@ function renderQList(){
   if(!H && !prepMode) return;
   $('qCount').textContent = Q.length ? '（'+Q.length+'問）' : '（まだありません）';
   $('qRoomOpts').classList.toggle('hidden', prepMode);
+  $('qAddBox').classList.toggle('hidden', !prepMode);   // 問題の追加は準備画面だけ（部屋の中では追加しない）
   const pn = prepMode ? 0 : prepList().length;
   $('qFromPrep').classList.toggle('hidden', !pn); $('qFromPrep').textContent = '準備した問題を入れる（'+pn+'問）';
   if(H){
