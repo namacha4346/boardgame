@@ -18,7 +18,7 @@ export function tagBar(box, getQ, textOf, onChange){
   box.innerHTML = '';
   box.className = 'tagbar';
   const inp = document.createElement('input');
-  inp.type = 'search'; inp.placeholder = 'タグや言葉で探す'; inp.autocomplete = 'off';
+  inp.type = 'text'; inp.placeholder = '🔍 タグや言葉で探す'; inp.autocomplete = 'off'; inp.enterKeyHint = 'search';
   const chips = document.createElement('div'); chips.className = 'tagchips';
   box.append(inp, chips);
   inp.addEventListener('input', () => { word = inp.value; onChange(); });

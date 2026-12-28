@@ -13,9 +13,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228a";
-import { setupBank } from "./bank.js?v=20261228a";
-import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228a";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228b";
+import { setupBank } from "./bank.js?v=20261228b";
+import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228b";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
