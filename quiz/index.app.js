@@ -263,13 +263,17 @@ async function syncClockOnce(){
 }
 const serverNow = () => Date.now() + offset;
 
-$('makeRoom').onclick = () => {
+// 部屋を作る（mode：'solo'＝個人戦／'team'＝チーム戦）
+function makeRoom(mode){
   const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c='';
   for(let i=0;i<4;i++) c += chars[Math.floor(Math.random()*chars.length)];
   LS.set('host.'+c, true); LS.set('lastHostRoom', c); touchRoom(c);
+  LS.set('newMode', { room:c, mode: mode==='solo' ? 'solo' : 'team' });
   if(prepList().length) LS.set('prepFor', c); else LS.del('prepFor');   // 準備した問題を、この部屋に最初から入れる
   location.hash = 'c='+c; location.reload();
-};
+}
+$('makeSolo').onclick = () => makeRoom('solo');
+$('makeTeam').onclick = () => makeRoom('team');
 $('joinCode').onclick = () => {
   const c = $('codeInput').value.trim().toUpperCase(); if(!/^[A-Z0-9]{4}$/.test(c)) return;
   location.hash = 'c='+c; location.reload();
@@ -469,11 +473,17 @@ async function startHost(){
   $('hCopy').onclick = async () => { try{ await navigator.clipboard.writeText(link); $('hCopy').textContent='コピーしました'; }catch(e){ $('hCopy').textContent='コピーできませんでした'; } setTimeout(()=>$('hCopy').textContent='リンクをコピー',2000); };
 
   const snap = await get(stateRef()).catch(()=>null);
-  H = (snap && norm(snap.val())) || {
+  const nm = LS.get('newMode', null);
+  const startSolo = !!(nm && nm.room===room && nm.mode==='solo');   // ホームの「個人戦で作る」から来た新しい部屋
+  H = (snap && norm(snap.val())) || (startSolo ? {
+    round:0, phase:'idle', nTeams:0, mode:'solo', solo:{}, teams:[],
+    order:[], locked:[], answerer:null, judged:{}, result:null
+  } : {
     round:0, phase:'idle', nTeams:4, mode:'team', solo:{},
     teams:[{name:'チーム1',score:0},{name:'チーム2',score:0},{name:'チーム3',score:0},{name:'チーム4',score:0}],
     order:[], locked:[], answerer:null, judged:{}, result:null
-  };
+  });
+  if(nm && nm.room===room) LS.del('newMode');
   H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{}; H.solo = H.solo||{}; if(H.mode!=='solo') H.mode='team';
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
   if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.qmode!=='voice' && H.qmode!=='text') H.qmode = 'text';
@@ -676,6 +686,7 @@ $('hOk').onclick = () => {
   const a = H.order.find(o=>o.pid===H.answerer); if(!a) return;
   H.judged[a.pid]='ok'; H.teams[a.team].score += num('hPts',1);
   H.phase='closed'; H.result=a.team; H.answerer=null;
+  if(H.rv) H.rv.full = true;   // 正解が出たら、問題文を最後まで出す（「全文を出す」と同じ）
   if(H.autoAns && H.qi>=0) H.showAns = true;
   hs('ok'); renderHost(); save();
 };
@@ -987,7 +998,8 @@ async function openPrep(){
 }
 $('prepOpen').onclick = openPrep;
 $('prepBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); location.reload(); };
-$('prepMake').onclick = () => $('makeRoom').click();
+$('prepMakeSolo').onclick = () => makeRoom('solo');
+$('prepMakeTeam').onclick = () => makeRoom('team');
 
 // =========================================================
 // モニター（会場に映す）

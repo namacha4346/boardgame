@@ -340,7 +340,7 @@
     <div class="logo"><small>BUZZER QUIZ</small>早押しクイズ</div>
     <div class="card">
       <h2>司会をする</h2>
-      <button class="btn primary" id="makeRoom" style="width:100%">新しい部屋を作る</button>
+      <div class="row"><button class="btn primary" id="makeSolo">個人戦で作る</button><button class="btn primary" id="makeTeam">チーム戦で作る</button></div>
       <button class="btn" id="prepOpen" style="width:100%; margin-top:8px">問題を準備する（部屋を作る前でもOK）</button>
       <div class="muted" id="prepLine" style="margin-top:6px"></div>
       <div class="muted" id="lastRoomLine" style="margin-top:8px"></div>
@@ -361,7 +361,9 @@
     <div id="prepLock"></div>
     <div id="bankBox"></div>
     <div id="prepBox"></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="prepBack">ホームに戻る</button><button class="btn primary" id="prepMake">この問題で部屋を作る</button></div>
+    <div class="muted" style="margin-top:10px">この問題で部屋を作る</div>
+    <div class="row" style="margin-top:6px"><button class="btn primary" id="prepMakeSolo">個人戦で作る</button><button class="btn primary" id="prepMakeTeam">チーム戦で作る</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="prepBack">ホームに戻る</button></div>
   </section>
 
   <!-- 参加（チーム選択） -->
@@ -582,6 +584,6 @@
   </section>
 </div>
 
-<script type="module" src="index.app.js?v=20261228j"></script>
+<script type="module" src="index.app.js?v=20261228k"></script>
 </body>
 </html>
