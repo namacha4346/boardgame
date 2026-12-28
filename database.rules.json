@@ -28,7 +28,7 @@
               ".read": "auth != null && root.child('rooms/' + $room + '/owner').val() === auth.uid",
               "$pid": {
                 ".read": "auth != null && root.child('rooms/' + $room + '/players/' + $pid + '/uid').val() === auth.uid",
-                ".write": "auth != null && root.child('rooms/' + $room + '/players/' + $pid + '/uid').val() === auth.uid && root.child('rooms/' + $room + '/state/phase').val() === 'open' && root.child('rooms/' + $room + '/state/qid').val() === $qid",
+                ".write": "auth != null && root.child('rooms/' + $room + '/players/' + $pid + '/uid').val() === auth.uid && root.child('rooms/' + $room + '/state/phase').val() === 'open' && root.child('rooms/' + $room + '/state/qid').val() === $qid && !root.child('rooms/' + $room + '/state/results/' + $pid).exists()",
                 ".validate": "!newData.exists() || (newData.child('text').isString() && newData.child('text').val().length <= 100)"
               }
             }
@@ -39,7 +39,7 @@
           "$qid": {
             "$s": {
               "$pid": {
-                ".write": "auth != null && root.child('rooms/' + $room + '/players/' + $pid + '/uid').val() === auth.uid && root.child('rooms/' + $room + '/state/phase').val() === 'open' && root.child('rooms/' + $room + '/state/qid').val() === $qid",
+                ".write": "auth != null && root.child('rooms/' + $room + '/players/' + $pid + '/uid').val() === auth.uid && root.child('rooms/' + $room + '/state/phase').val() === 'open' && root.child('rooms/' + $room + '/state/qid').val() === $qid && !root.child('rooms/' + $room + '/state/results/' + $pid).exists()",
                 ".validate": "!newData.exists() || newData.isBoolean()"
               }
             }
@@ -91,28 +91,35 @@
           ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
           "t": { ".validate": "newData.isNumber()" },
           "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 9600000" },
           "$other": { ".validate": false }
         },
         "rs": {
           ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
           "t": { ".validate": "newData.isNumber()" },
           "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 9600000" },
           "$other": { ".validate": false }
         },
         "fc": {
           ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
           "t": { ".validate": "newData.isNumber()" },
           "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 9600000" },
           "$other": { ".validate": false }
         },
-        "fcimg": {
+        "hy": {
+          ".validate": "newData.hasChildren(['t', 'iv', 'd'])",
+          "t": { ".validate": "newData.isNumber()" },
+          "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
+          "d": { ".validate": "newData.isString() && newData.val().length <= 9600000" },
+          "$other": { ".validate": false }
+        },
+        "m": {
           "$h": {
-            ".validate": "$h.matches(/^[0-9a-f]{32}$/) && newData.hasChildren(['iv', 'd'])",
+            ".validate": "$h.matches(/^(ly|rs|fc|hy)_[0-9a-f]{32}$/) && newData.hasChildren(['iv', 'd'])",
             "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "d": { ".validate": "newData.isString() && newData.val().length <= 5000000" },
+            "d": { ".validate": "newData.isString() && newData.val().length <= 9600000" },
             "$other": { ".validate": false }
           }
         },

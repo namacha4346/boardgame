@@ -110,6 +110,13 @@
   .plist div{margin:4px 0; display:flex; gap:6px; flex-wrap:wrap; align-items:center}
 
   /* 問題リスト（司会） */
+  .qtag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; background:rgba(255,214,102,.16); color:var(--gold, #e8a317); vertical-align:1px}
+  .tagbar{margin:6px 0 8px}
+  .tagbar input{padding:8px 10px}
+  .tagchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+  .tagchips button{padding:5px 10px; border-radius:999px; font-size:12px; background:var(--line)}
+  .tagchips button.on{background:var(--gold, #e8a317); color:#1f1d1a; font-weight:700}
+  .tagchips small{opacity:.7}
   .qrow{display:flex; gap:8px; align-items:center; padding:7px 2px; border-bottom:1px solid var(--line); font-size:14px}
   .qrow:last-child{border-bottom:0}
   .qrow .qn{font-weight:800; width:26px; text-align:center}
@@ -334,8 +341,9 @@
   <!-- 問題の準備（部屋を作る前） -->
   <section id="prep" class="hidden">
     <h1>問題の準備</h1>
-    <p class="muted">ここで入れた問題（画像・音も）はこの端末に保存されます。新しい部屋を作ると、最初から問題リストに入っていて、すぐ出題できます。部屋を消したり、部屋が自動で片付けられたりしても、準備した問題は消えません。</p>
+    <p class="muted">ここで入れた問題（画像・音も）はこの端末とクラウドに保存されます。新しい部屋を作ると、最初から問題リストに入っていて、すぐ出題できます。部屋を消したり、部屋が自動で片付けられたりしても、準備した問題は消えません。</p>
     <div id="prepLock"></div>
+    <div id="bankBox"></div>
     <div id="prepBox"></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="prepBack">ホームに戻る</button><button class="btn primary" id="prepMake">この問題で部屋を作る</button></div>
   </section>
@@ -446,6 +454,7 @@
     <div class="card">
       <details id="qDetails">
         <summary>問題リスト <span class="muted" id="qCount"></span></summary>
+        <div id="qTagBar"></div>
         <div id="qList" style="margin-top:8px"></div>
         <button class="btn hidden" id="qFromPrep" style="width:100%; margin-top:8px">準備した問題を入れる</button>
         <button class="btn" id="qSample" style="width:100%; margin-top:8px">🎲 サンプル問題を入れる（12問）</button>
@@ -457,6 +466,7 @@
         </div>
         <textarea id="qText" placeholder="問題文（画像・音の問題では「この曲のタイトルは？」など）" style="min-height:70px; margin-top:8px; font-family:inherit; font-size:15px"></textarea>
         <input type="text" id="qAnswer" placeholder="答え" style="margin-top:8px">
+        <input type="text" id="qTags" placeholder="タグ（任意）：ジャンルなど。「,」かスペースで区切る　例：歴史, 食べ物" style="margin-top:8px">
         <input type="text" id="qYomi" placeholder="読み方（任意）：読み上げで間違えそうなときだけ、ひらがなで" style="margin-top:8px">
         <textarea id="qNote" placeholder="解説（任意）：正解のあと司会の画面にだけ出ます。モニターと回答者のスマホには出ません" style="min-height:56px; margin-top:8px; font-family:inherit; font-size:14px"></textarea>
         <div id="qFileWrap" class="hidden" style="margin-top:8px">
@@ -549,6 +559,6 @@
   </section>
 </div>
 
-<script type="module" src="index.app.js?v=20261227a"></script>
+<script type="module" src="index.app.js?v=20261228a"></script>
 </body>
 </html>

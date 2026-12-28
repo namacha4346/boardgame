@@ -4,6 +4,8 @@
 // 形式：pbkdf2$<回数>$<salt(base64)>$<hash(base64)>。空のときは鍵なし（画面の上で設定用の文字を作れる）。
 export const PREP_PW = 'pbkdf2$150000$Iq2rugqSLboUIjmnjfwXHA==$wblS2BKCr+X8uaQ3krGVBNSGpddmMFa7kQ5JJ93K2q4=';
 
+import { forgetLink } from './bank.js';
+
 const OK_KEY = 'quizPrepOk';   // この端末で開けたことの印（同じサイトの4つのクイズで共通）
 const ITER = 150000;
 const b64 = u8 => btoa(String.fromCharCode(...u8));
@@ -17,6 +19,7 @@ async function makeCode(pw){
   const salt = crypto.getRandomValues(new Uint8Array(16));
   return `pbkdf2$${ITER}$${b64(salt)}$${b64(await derive(pw, salt, ITER))}`;
 }
+export const checkPrepPw = pw => check(pw);
 async function check(pw){
   const [kind, iter, salt, hash] = PREP_PW.split('$');
   if(kind !== 'pbkdf2') return false;
@@ -27,8 +30,8 @@ const el = (tag, attrs = {}, text = '') => { const e = document.createElement(ta
 const getOk = () => { try{ return localStorage.getItem(OK_KEY); }catch(e){ return null; } };
 const setOk = v => { try{ v ? localStorage.setItem(OK_KEY, v) : localStorage.removeItem(OK_KEY); }catch(e){} };
 
-// box に鍵の画面を出し、開けてよければ true を返す
-export async function unlockPrep(box){
+// box に鍵の画面を出し、開けてよければ true を返す。onPassword(pw)：正しいパスワードが入ったとき（クラウド保存につなぐ）
+export async function unlockPrep(box, onPassword){
   box.innerHTML = '';
   if(!PREP_PW){ box.appendChild(setupCard()); return true; }
   if(getOk() === PREP_PW){ box.appendChild(relockLine(box)); return true; }
@@ -48,6 +51,7 @@ export async function unlockPrep(box){
       let ok = false; try{ ok = await check(inp.value); }catch(e){}
       btn.disabled = false; btn.textContent = '開く';
       if(!ok){ err.textContent = 'パスワードが違います'; inp.select(); return; }
+      if(onPassword) onPassword(inp.value);
       inp.value = '';
       if(keep.checked) setOk(PREP_PW);
       box.innerHTML = ''; if(keep.checked) box.appendChild(relockLine(box));
@@ -62,9 +66,9 @@ export async function unlockPrep(box){
 }
 // この端末で覚えたパスワードを忘れる
 function relockLine(box){
-  const p = el('p', { className: 'muted' }, 'この端末ではパスワードを覚えています。');
+  const p = el('p', { className: 'muted' }, 'この端末ではパスワードを覚えています（問題はクラウドに保存されます）。');
   const a = el('a', { href: '#' }, '鍵をかけ直す'); a.style.marginLeft = '8px';
-  a.onclick = e => { e.preventDefault(); setOk(null); location.reload(); };
+  a.onclick = e => { e.preventDefault(); setOk(null); forgetLink(); location.reload(); };
   p.appendChild(a); return p;
 }
 // パスワードがまだ決まっていないとき：パスワードから「設定用の文字」を作る

@@ -13,9 +13,11 @@ const FIXED_CONFIG = {
 
 import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
-import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp }
+import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep } from "./preplock.js";
+import { unlockPrep, checkPrepPw } from "./preplock.js";
+import { setupBank } from "./bank.js";
+import { normTags, tagsOf, tagBar } from "./tags.js";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
@@ -757,7 +759,7 @@ $('qAuto').onchange = () => { H.autoAns = $('qAuto').checked; save(); };
 $('qTts').onchange = () => { H.tts = $('qTts').checked; save(); };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function saveQ(){
-  if(prepMode){ if(!LS.set('prep', Q)) $('qErr').textContent='この端末の保存容量がいっぱいで保存できませんでした'; renderQList(); return; }
+  if(prepMode){ if(!LS.set('prep', Q)) $('qErr').textContent='この端末の保存容量がいっぱいで保存できませんでした'; if(bank) bank.changed(); renderQList(); return; }
   set(ref(db,'rooms/'+room+'/qs'), Q).catch(()=>{ $('qErr').textContent='保存できませんでした。通信を確認してください'; });
 }
 function readAsDataURL(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); }); }
@@ -782,8 +784,8 @@ $('qAdd').onclick = async () => {
       if(media.length > 8*1024*1024){ throw new Error('big'); }
       if(prepMode) await pmPut(id, media); else await set(ref(db,'rooms/'+room+'/media/'+id), media);
     }
-    Q.push({ id, type:qType, text, answer, yomi, note, hasMedia: !!media }); saveQ();
-    $('qText').value=''; $('qAnswer').value=''; $('qYomi').value=''; $('qNote').value=''; $('qFile').value=''; $('qFileInfo').textContent='';
+    Q.push({ id, type:qType, text, answer, yomi, note, hasMedia: !!media, tags: normTags($('qTags').value) }); saveQ();
+    $('qText').value=''; $('qAnswer').value=''; $('qYomi').value=''; $('qNote').value=''; $('qTags').value=''; $('qFile').value=''; $('qFileInfo').textContent='';
   }catch(e){
     $('qErr').textContent = e && e.message==='big' ? 'ファイルが大きすぎます（音は5MBくらいまで）。短く切ったものを使ってください' : prepMode ? 'この端末に保存できませんでした（容量がいっぱいか、プライベートブラウズでは保存できないことがあります）' : '追加できませんでした。もう一度試してください';
   }
@@ -827,10 +829,17 @@ function renderQList(){
   }
   const box=$('qList'); box.innerHTML='';
   if(!Q.length){ box.innerHTML='<div class="muted">下のフォームから問題を追加してください</div>'; return; }
+  tbar.render();
+  let vis = 0;
   Q.forEach((q,i)=>{
+    if(!tbar.match(q)) return;
+    vis++;
     const row=document.createElement('div'); row.className='qrow'+(H && i===H.qi?' cur':'');
     const n=document.createElement('span'); n.className='qn'; n.textContent=i+1;
     const t=document.createElement('span'); t.className='qt'; t.textContent=(q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'')+(q.text||'（問題文なし）');
+    tagsOf(q).forEach(tg=>{ const c=document.createElement('span'); c.className='qtag'; c.textContent='#'+tg; t.appendChild(c); });
+    const tb=document.createElement('button'); tb.textContent='#'; tb.title='タグを付ける';
+    tb.onclick=()=>{ const v=prompt('タグ（ジャンルなど）を「,」かスペースで区切って入れてください', tagsOf(q).join(', ')); if(v==null) return; Q[i]={ ...Q[i], tags: normTags(v) }; saveQ(); if(H) save(); };
     const a=document.createElement('span'); a.className='qa'; a.textContent=(q.answer||'') + (String(q.note||'').trim() ? '　📝' : ''); if(String(q.note||'').trim()) a.title='解説：'+q.note;
     const go=document.createElement('button'); go.textContent='出す'; go.onclick=()=>startQuestion(i);
     const up=document.createElement('button'); up.textContent='↑'; up.disabled=i===0;
@@ -841,15 +850,19 @@ function renderQList(){
       Q.splice(i,1);
       if(H){ if(H.qi===i){ H.qi=-1; H.rv=null; H.showAns=false; } else if(H.qi>i) H.qi--; }
       saveQ(); if(H) save(); };
-    if(prepMode) row.append(n,t,a,up,del); else row.append(n,t,a,go,up,del);
+    if(prepMode) row.append(n,t,a,tb,up,del); else row.append(n,t,a,go,tb,up,del);
     box.appendChild(row);
   });
+  if(!vis) box.innerHTML='<div class="muted">当てはまる問題がありません</div>';
 }
+// タグで絞り込む欄（tags.js）
+const tbar = tagBar($('qTagBar'), () => Q, q => (q.text || '') + ' ' + (q.answer || '') + ' ' + (q.note || ''), () => renderQList());
 
 // ----- 問題の準備（部屋を作る前に、この端末に問題リストを作っておく） -----
 // 文字は localStorage（hy.prep）、画像・音は容量の大きい IndexedDB（hyPrep）に保存する。
 // 新しい部屋を作ると、その部屋の問題リスト（rooms/<部屋>/qs と media）に写す。部屋が消えても準備した問題は残る。
 let prepMode = false;
+let bank = null;   // クラウド保存（下の setupBank）
 const prepList = () => arr(LS.get('prep', []));
 let pdbP = null;
 const pdb = () => pdbP || (pdbP = new Promise((res, rej) => {
@@ -902,7 +915,7 @@ async function openPrep(){
   history.replaceState(null, '', location.href.split('#')[0] + '#prep=1');
   show('prep'); window.scrollTo(0, 0);
   $('prepMake').classList.add('hidden');
-  if(!(await unlockPrep($('prepLock')))) return;   // パスワード（preplock.js）
+  if(!(await unlockPrep($('prepLock'), pw => bank && bank.linkWith(pw)))) return;   // パスワード（preplock.js）
   $('prepMake').classList.remove('hidden');
   prepMode = true; Q = prepList();
   $('prepBox').appendChild($('qDetails').closest('.card'));
@@ -1179,6 +1192,18 @@ function seedBuiltinQ(){
   LS.set('builtinVer', BUILTIN_VER);
 }
 seedBuiltinQ();
+// ---------- 準備した問題をクラウドに保存（bank.js）。準備画面のパスワードでつながる ----------
+const builtinText = new Set(BUILTIN_Q.map(x => x[0]).concat(SAMPLE_Q.map(x => x[0])));
+bank = setupBank({
+  page: 'hy', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID, verify: checkPrepPw,
+  getQ: () => prepList(),
+  setQ(arr){ LS.set('prep', arr); if(prepMode){ Q = arr; renderQList(); } renderPrepLine(); },
+  mediaOf: async q => { if(!q.hasMedia) return ''; try{ return (await pmGet(q.id)) || ''; }catch(e){ return ''; } },
+  withMedia: async (q, data) => { try{ await pmPut(q.id, data); }catch(e){} return { ...q, hasMedia: true }; },
+  isSample: q => q.type === 'text' && builtinText.has(String(q.text || '').trim()) && !tagsOf(q).length,
+  keyOf: q => (q.type || 'text') + '|' + String(q.text || '').trim() + '|' + String(q.answer || '').trim(),
+  isEditing: () => false
+});
 // ---------- ルーティング（状態の宣言がすべて済んでから実行） ----------
 room = readHash().c;
 if(room && !/^[A-Z0-9]{4}$/.test(room)) room = '';   // 部屋コードは英数字4文字だけ（URLに変な文字を入れられても使わない）

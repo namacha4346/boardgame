@@ -13,8 +13,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep } from "./preplock.js";
+import { unlockPrep, checkPrepPw } from "./preplock.js";
 import { setupBank } from "./bank.js";
+import { normTags, tagsOf, tagChips, tagBar } from "./tags.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -157,6 +158,15 @@ function remainMs(st){
   if(!st || st.phase !== 'open' || !st.openAt || !(+st.limit > 0)) return null;
   return st.openAt + st.limit * 1000 - nowS();
 }
+// 前のパネルで正解した人（この問題ではもう答えられない・判定しない）
+const priorHit = (st, pid) => { const r = ((st && st.results) || {})[pid]; return !!r && r.step !== st.step; };
+// この問題の正解者（枚数の少ない順）を「別枠」で表示する
+function hitsHTML(st, nm, me){
+  const r = (st && st.results) || {};
+  const ids = Object.keys(r).sort((a, b) => (r[a].step - r[b].step) || String(nm[a] || '').localeCompare(String(nm[b] || ''), 'ja'));
+  if(!ids.length) return '';
+  return `<div class="hh">この問題の正解者（${ids.length}人）</div>` + ids.map(id => `<div class="hl${id === me ? ' me' : ''}"><span class="n">${esc(nm[id] || '?')}</span><span class="s">${Number(r[id].step) || 0}枚目</span><b>+${Number(r[id].pts) || 0}点</b></div>`).join('');
+}
 const LAST_SEND_MS = 300;   // 参加者：締め切りの0.3秒前になったら、書いてある答えを自動で出す
 const CLOSE_GRACE_MS = 1500;   // 司会：0秒のあと1.5秒待ってから締め切る（最後の瞬間に出た答えを受け取るため）
 
@@ -210,7 +220,7 @@ let pSentStep = -1, pResKey = '', pLockKey = '', pLockText = '';
 function lockForm(key, text){ pLockKey = key; pLockText = text; }
 let pComposing = false, pAutoKey = '';
 // 書いた答えをまだ出していないか（出した答えと違う文字が入っているか）
-function pDirty(){ if(!S || S.phase !== 'open') return false; const v = $('pInput').value.trim().slice(0, 40); return !!v && !(pLockKey === S.qid + ':' + S.step && pLockText === v); }
+function pDirty(){ if(!S || S.phase !== 'open' || (S.results || {})[myId]) return false; const v = $('pInput').value.trim().slice(0, 40); return !!v && !(pLockKey === S.qid + ':' + S.step && pLockText === v); }
 function pMark(){
   const key = S && S.qid + ':' + S.step, sent = pLockKey === key && !!pLockText, open = S && S.phase === 'open' && remainSec(S) !== 0;
   const dirty = open && pDirty();
@@ -301,6 +311,7 @@ function renderPlayer(){
   $('pTiles').style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(cols(n), 3))},1fr)`;
   $('pTiles').innerHTML = n ? tilesHTML(n, S.shown, 'tile') : '';
   const myRes = (S.results||{})[myId];
+  { const ph = $('pHits'), h = S.qid && S.phase !== 'idle' ? hitsHTML(S, names, myId) : ''; ph.innerHTML = h; ph.classList.toggle('hidden', !h); }
   const form = $('pForm'), res = $('pRes'), msg = $('pMsg');
   form.classList.add('off'); $('pNote').classList.add('hidden'); $('pInput').disabled = true; $('pSend').disabled = true; res.classList.add('hidden');
   $('pFlip').classList.remove('sent'); $('pSend').classList.remove('pending'); $('pSent').classList.remove('warn', 'ok');
@@ -312,7 +323,7 @@ function renderPlayer(){
     return;
   }
   if(myRes){
-    msg.textContent = '';
+    msg.textContent = ''; $('pInput').value = '';
     res.classList.remove('hidden'); res.style.background = 'var(--ok)';
     res.innerHTML = `正解！ +${Number(myRes.pts)||0}点<small>${Number(myRes.step)||0}枚目で当てました。${S.ex ? '例題なので得点には入りません。' : ''}発表まで待っていてください</small>`;
     const k = S.qid + ':' + myRes.step; if(pResKey !== k){ pResKey = k; try{ navigator.vibrate && navigator.vibrate([60,40,60]); }catch(e){} }
@@ -351,6 +362,7 @@ function renderPlayer(){
 }
 async function sendAnswer(auto){
   if(!S || S.phase !== 'open') return;
+  if((S.results || {})[myId]) return;   // 正解した人は、この問題ではもう答えを出せない
   const key = S.qid + ':' + S.step;
   const rm = remainMs(S);
   if(remainSec(S) === 0 && !(auto === true && rm != null && rm > -CLOSE_GRACE_MS)) return;   // 自動提出だけは締め切りの瞬間でも送る
@@ -516,7 +528,7 @@ $('hClose').onclick = () => guard(async () => {
   else if(H.phase === 'judging'){ await saveH(confirmPatch()); }
 });
 function setJudge(pid, val){
-  if(!H) return;
+  if(!H || priorHit(H, pid)) return;   // 前のパネルで正解した人は判定し直さない（点数が下がるため）
   if(H.phase === 'judging'){   // 確定前：下書きだけ直す（参加者にはまだ出ない）
     saveH({ ['draft/ok/' + pid]: val });
     return;
@@ -659,7 +671,8 @@ function renderRank(){
 }
 function renderAns(){
   if(!H) return;
-  const ids = Object.keys(ans).sort((a,b) => ((ans[a].t||0) - (ans[b].t||0)));
+  const ids = Object.keys(ans).filter(pid => !priorHit(H, pid)).sort((a,b) => ((ans[a].t||0) - (ans[b].t||0)));
+  { const hh = $('hHits'), h = H.qid ? hitsHTML(H, names, '') : ''; hh.innerHTML = h; hh.classList.toggle('hidden', !h); }
   const total = Object.keys(names).filter(id => !(H.results||{})[id] || (H.results[id].step === H.step)).length;
   $('hAnsCnt').textContent = H.step ? `（${H.step}枚目：${ids.length}／${total}人）` : '';
   const J = H.phase === 'judging' ? H.draft : H.last;
@@ -684,14 +697,20 @@ function renderNote(){
   const ex = [1,2,3].filter(k => k <= n).map(k => `${k}枚目 ${ptsFor(k, n, $('sTop').value.trim(), $('sDec').value.trim()===''?1:+$('sDec').value)}点`).join('、');
   $('sNote').textContent = `例（${n}枚の問題）：${ex}…　最低でも1点です。`;
 }
+// タグで絞り込む欄（tags.js）
+const tbar = tagBar($('qTagBar'), () => Q, q => q.title + ' ' + (q.alias || '') + ' ' + (q.lyric || ''), () => renderQList());
 function renderQList(){
+  tbar.render();
+  const vis = Q.filter(q => tbar.match(q)).length;
   let no = 0;
   $('qList').innerHTML = Q.length ? Q.map((q,i) => {
-    const cur = H && q.id === H.qsrc;
     const qn = q.example ? '例' : String(++no);
-    return `<div class="qrow${cur?' cur':''}${q.used && !cur && !prepMode?' done':''}"><span class="qn">${qn}</span><span class="qt">${q.example ? '【例題】' : ''}${esc(q.title)}</span>
+    if(!tbar.match(q)) return '';
+    const cur = H && q.id === H.qsrc;
+    return `<div class="qrow${cur?' cur':''}${q.used && !cur && !prepMode?' done':''}"><span class="qn">${qn}</span><span class="qt">${q.example ? '【例題】' : ''}${esc(q.title)}${tagChips(q)}</span>
       <span class="qp">${splitPanels(q.lyric).length}枚</span><button class="btn sm" data-edit="${i}">編集</button>${prepMode ? '' : `<button class="btn sm" data-start="${i}">出題</button>`}</div>`;
   }).join('') : '<div class="muted">まだ問題がありません</div>';
+  if(Q.length && !vis) $('qList').innerHTML = '<div class="muted">当てはまる問題がありません</div>';
 }
 $('qList').onclick = e => {
   const b = e.target.closest('button'); if(!b) return;
@@ -702,7 +721,7 @@ function openEdit(i){
   editIdx = i; const q = i >= 0 ? Q[i] : { title:'', alias:'', artist:'', lyric:'', note:'', shuffle:false };
   $('eShuffle').checked = !!q.shuffle;
   $('qEditTitle').textContent = i < 0 ? '問題を追加' : (q.example ? '例題を編集' : `第${Q.slice(0, i + 1).filter(x => !x.example).length}問を編集`);
-  $('eTitle').value = q.title; $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eNote').value = q.note || ''; $('eLyric').value = q.lyric;
+  $('eTitle').value = q.title; $('eTags').value = tagsOf(q).join(', '); $('eAlias').value = q.alias || ''; $('eArtist').value = q.artist || ''; $('eNote').value = q.note || ''; $('eLyric').value = q.lyric;
   $('eDel').classList.toggle('hidden', i < 0); $('eErr').textContent = '';
   $('qEdit').classList.remove('hidden'); renderPrev(); $('qEdit').scrollIntoView({ behavior:'smooth' });
 }
@@ -722,7 +741,7 @@ $('qSamples').onclick = () => {
 };
 $('eCancel').onclick = () => $('qEdit').classList.add('hidden');
 $('eSave').onclick = () => {
-  const q = { title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), note: $('eNote').value.trim(), lyric: $('eLyric').value.trim(), shuffle: $('eShuffle').checked };
+  const q = { tags: normTags($('eTags').value), title: $('eTitle').value.trim(), alias: $('eAlias').value.trim(), artist: $('eArtist').value.trim(), note: $('eNote').value.trim(), lyric: $('eLyric').value.trim(), shuffle: $('eShuffle').checked };
   if(!q.title){ $('eErr').textContent = '正解（お題）を入れてください'; return; }
   if(splitPanels(q.lyric).length < 2){ $('eErr').textContent = 'パネルは2枚以上にしてください（「/」か改行で区切ります）'; return; }
   if(editIdx >= 0) Q[editIdx] = { ...Q[editIdx], ...q }; else Q.push({ id: newId(), ...q });
@@ -730,12 +749,12 @@ $('eSave').onclick = () => {
   if(H && editIdx >= 0 && Q[editIdx].id === H.qsrc){ curQ = Q[editIdx]; renderHost(); }
 };
 $('eDel').onclick = () => { if(editIdx >= 0 && confirm('この問題を削除しますか？')){ Q.splice(editIdx, 1); saveQ(); $('qEdit').classList.add('hidden'); renderQList(); } };
-$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,note,shuffle,example}) => ({title,alias,artist,lyric,note:note||'',shuffle:!!shuffle,...(example?{example:true}:{})}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
+$('ioExport').onclick = () => { $('ioText').value = JSON.stringify(Q.map(({title,alias,artist,lyric,note,shuffle,example,tags}) => ({title,alias,artist,lyric,note:note||'',shuffle:!!shuffle,tags:normTags(tags),...(example?{example:true}:{})}))); $('ioErr').textContent = 'コピーして、移した先の「読み込む」に貼り付けてください'; };
 $('ioImport').onclick = () => {
   try{
     const arr = JSON.parse($('ioText').value);
     if(!Array.isArray(arr)) throw 0;
-    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), note: String(x.note||''), lyric: String(x.lyric), shuffle: !!x.shuffle, ...(x.example === true ? { example: true } : {}) }));
+    const add = arr.filter(x => x && x.title && x.lyric).map(x => ({ id: newId(), title: String(x.title), alias: String(x.alias||''), artist: String(x.artist||''), note: String(x.note||''), lyric: String(x.lyric), shuffle: !!x.shuffle, tags: normTags(x.tags), ...(x.example === true ? { example: true } : {}) }));
     Q.push(...add); saveQ(); renderQList(); $('ioErr').textContent = `${add.length}問を読み込みました`;
   }catch(e){ $('ioErr').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください'; }
 };
@@ -930,7 +949,7 @@ async function openPrep(){
   history.replaceState(null, '', baseUrl() + '#prep=1');
   show('prep'); window.scrollTo(0, 0);
   $('prepMake').classList.add('hidden');
-  if(!(await unlockPrep($('prepLock')))) return;   // パスワード（preplock.js）
+  if(!(await unlockPrep($('prepLock'), pw => bank && bank.linkWith(pw)))) return;   // パスワード（preplock.js）
   $('prepMake').classList.remove('hidden');
   placeQ(true); renderQList();
 }
@@ -951,7 +970,7 @@ window.addEventListener('hashchange', () => location.reload());
 // 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
 // =====================================================================
 bank = setupBank({
-  page: 'rs', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID,
+  page: 'rs', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID, verify: checkPrepPw,
   getQ: () => Q,
   setQ(arr){ Q = arr; LS.set('qs', Q); if(curQ) curQ = Q.find(q => q.id === curQ.id) || curQ; renderQList(); renderPrepLine(); },
   isSample: q => SAMPLES.some(x => x.title === q.title && x.lyric === q.lyric),

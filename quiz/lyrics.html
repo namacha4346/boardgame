@@ -59,6 +59,20 @@
   .qrow.cur{background:rgba(62,123,250,.12); border-radius:8px}
   .qrow.done .qt{opacity:.5}
   .phase{font-size:18px; font-weight:800; text-align:center; padding:12px; border-radius:12px; color:#fff; background:var(--st-wait); margin-bottom:10px}
+  .hits{margin:8px 0; padding:8px 10px; border-radius:10px; background:rgba(47,158,91,.14); border:1px solid var(--ok)}
+  .hits .hh{font-weight:800; font-size:13px; color:var(--ok); margin-bottom:4px}
+  .hits .hl{display:flex; gap:10px; align-items:baseline; font-size:14px; padding:3px 0}
+  .hits .hl .n{flex:1; min-width:0; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .hits .hl .s{font-size:12px; opacity:.8}
+  .hits .hl b{color:var(--ok)}
+  .hits .hl.me .n::after{content:'（あなた）'; font-weight:400; font-size:12px}
+  .qtag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; background:rgba(255,214,102,.16); color:var(--gold); vertical-align:1px}
+  .tagbar{margin:0 0 8px}
+  .tagbar input{padding:8px 10px}
+  .tagchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+  .tagchips button{padding:5px 10px; border-radius:999px; font-size:12px; background:var(--line)}
+  .tagchips button.on{background:var(--gold); color:#1f1d1a; font-weight:700}
+  .tagchips small{opacity:.7}
   .alist{list-style:none; margin:0; padding:0}
   .alist li{display:flex; align-items:center; gap:8px; padding:8px 2px; border-bottom:1px solid var(--line)}
   .alist li:last-child{border-bottom:0}
@@ -380,6 +394,7 @@
     <div class="stage"><div class="tiles" id="pTiles"></div></div>
     <div class="pmsg" id="pMsg">司会の合図を待っています</div>
     <div id="pRes" class="pres hidden"></div>
+    <div id="pHits" class="hits hidden"></div>
     <div id="pNote" class="pnote hidden"></div>
     <div class="desk">
       <div id="pForm" class="flip off">
@@ -431,6 +446,7 @@
     <div class="card" id="hAnsCard">
       <h2>回答 <span class="muted" id="hAnsCnt"></span></h2>
       <div class="muted" id="hAnsNote" style="margin-bottom:6px">締め切ると自動で判定します。表記ゆれなどは ○／× を押して直せます。</div>
+      <div id="hHits" class="hits hidden"></div>
       <ul class="alist" id="hAnsList"></ul>
     </div>
 
@@ -443,6 +459,7 @@
     <div class="card">
       <h2>問題リスト</h2>
       <div id="bankBox"></div>
+      <div id="qTagBar"></div>
       <div id="qList"></div>
       <div class="row" style="margin-top:10px"><button class="btn primary" id="qAdd">問題を追加</button><button class="btn" id="qSamples">サンプル問題を入れる</button></div>
       <div class="muted" id="qSampleNote" style="margin-top:6px">サンプルは著作権の切れた唱歌・童謡（1929年より前の曲）です。</div>
@@ -454,6 +471,8 @@
       <input type="text" id="eTitle" placeholder="例：ふるさと">
       <label class="f">別解（カンマ区切り・なくてもOK）</label>
       <input type="text" id="eAlias" placeholder="例：故郷, furusato">
+      <label class="f">タグ（ジャンルなど・なくてもOK。「,」かスペースで区切ります）</label>
+      <input type="text" id="eTags" placeholder="例：童謡, 秋">
       <label class="f">発表時に出す文字（歌手名など・なくてもOK）</label>
       <input type="text" id="eArtist" placeholder="例：文部省唱歌">
       <label class="f">解説（正解発表のときにモニターとスマホに出ます・なくてもOK）</label>
@@ -535,6 +554,6 @@
 
 </div>
 
-<script type="module" src="lyrics.app.js?v=20261227c"></script>
+<script type="module" src="lyrics.app.js?v=20261228a"></script>
 </body>
 </html>
