@@ -13,9 +13,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228b";
-import { setupBank } from "./bank.js?v=20261228b";
-import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228b";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228c";
+import { setupBank } from "./bank.js?v=20261228c";
+import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228c";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -955,7 +955,7 @@ function route(){
 }
 window.addEventListener('hashchange', () => location.reload());
 // =====================================================================
-// 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
+// クラウドに保存（bank.js）。準備画面のパスワードでつながる。別の端末・時間がたっても問題リストが消えないように
 // =====================================================================
 bank = setupBank({
   page: 'ly', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID, verify: checkPrepPw,

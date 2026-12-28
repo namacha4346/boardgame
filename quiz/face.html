@@ -66,7 +66,7 @@
   .hits .hl .s{font-size:12px; opacity:.8}
   .hits .hl b{color:var(--ok)}
   .hits .hl.me .n::after{content:'（あなた）'; font-weight:400; font-size:12px}
-  .qtag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; background:rgba(255,214,102,.16); color:var(--gold); vertical-align:1px}
+  .qtag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; background:rgba(255,214,102,.22); color:#ffd666; font-weight:700; vertical-align:1px}
   .tagbar{margin:0 0 8px}
   .tagbar input{padding:8px 10px}
   .tagchips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
@@ -396,7 +396,7 @@
   <!-- 問題の準備（部屋を作る前） -->
   <section id="prep" class="hidden">
     <h1>問題と写真の準備</h1>
-    <p class="muted">ここで入れた問題と写真はこの端末に保存されます（合言葉を決めると、クラウドにも保存されて別の端末でも使えます）。部屋を作ると、そのまま問題リストに出ていて、すぐ出題できます。部屋を消したり、部屋が自動で片付けられたりしても、問題と写真は消えません。</p>
+    <p class="muted">ここで入れた問題と写真はこの端末に保存されます（準備画面のパスワードを入れた端末では、クラウドにも保存されて別の端末でも同じ問題が出ます）。部屋を作ると、そのまま問題リストに出ていて、すぐ出題できます。部屋を消したり、部屋が自動で片付けられたりしても、問題と写真は消えません。</p>
     <div id="prepLock"></div>
     <div id="prepBox"></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="prepBack">ホームに戻る</button><button class="btn primary" id="prepMake">この問題で部屋を作る</button></div>
@@ -500,7 +500,7 @@
       <div id="qTagBar"></div>
       <div id="qList"></div>
       <div class="row" style="margin-top:10px"><button class="btn primary" id="qAdd">問題を追加</button><button class="btn" id="qSamples">サンプル問題を入れる</button></div>
-      <div class="muted" id="qSampleNote" style="margin-top:6px">サンプルは動作確認用に、このページで描いた絵（ネコ・パンダ・雪だるま）です。写真は「問題を追加」から入れてください。写真はこの端末（合言葉を決めたときは暗号にしてクラウドにも）に保存され、出題中は開いたマスの部分だけが参加者に送られます。</div>
+      <div class="muted" id="qSampleNote" style="margin-top:6px">サンプルは動作確認用に、このページで描いた絵（ネコ・パンダ・雪だるま）です。写真は「問題を追加」から入れてください。写真はこの端末とクラウド（暗号にして）に保存され、出題中は開いたマスの部分だけが参加者に送られます。</div>
     </div>
 
     <div class="card hidden" id="qEdit">
@@ -509,9 +509,9 @@
       <input type="text" id="eTitle" placeholder="例：山田花子">
       <label class="f">別解（カンマ区切り・なくてもOK）</label>
       <input type="text" id="eAlias" placeholder="例：やまだはなこ, 花子">
+      <div class="muted" style="margin-top:4px">ひらがな・カタカナ・空白のちがいは自動で同じとみなします。苗字だけ・愛称でも○にしたいときは別解に書いてください。</div>
       <label class="f">タグ（ジャンルなど・なくてもOK。「,」かスペースで区切ります）</label>
       <input type="text" id="eTags" placeholder="例：スポーツ, 芸人">
-      <div class="muted" style="margin-top:4px">ひらがな・カタカナ・空白のちがいは自動で同じとみなします。苗字だけ・愛称でも○にしたいときは別解に書いてください。</div>
       <label class="f">発表時に添える説明（なくてもOK）</label>
       <input type="text" id="eArtist" placeholder="例：女優・2020年の朝ドラ主演">
       <label class="f">解説（正解発表のときに司会の画面とスマホに出ます・なくてもOK）</label>
@@ -562,7 +562,7 @@
 
     <details class="card">
       <summary>問題リストの書き出し・読み込み</summary>
-      <p class="muted">別の端末に移すときは、問題リストの上の「合言葉でクラウドに保存」を使うのがかんたんです。ここで書き出した文字をコピーして、移した先で読み込むこともできます。</p>
+      <p class="muted">問題はクラウドに保存されるので、ふだんは使わなくて大丈夫です。手元に控えを残したいときに、ここで書き出した文字をコピーしておけます。</p>
       <textarea id="ioText" style="font-family:ui-monospace,Menlo,monospace; font-size:12px; min-height:120px"></textarea>
       <div class="row" style="margin-top:8px">
         <button class="btn sm" id="ioExport">書き出す</button>
@@ -598,6 +598,6 @@
 
 </div>
 
-<script type="module" src="face.app.js?v=20261228b"></script>
+<script type="module" src="face.app.js?v=20261228c"></script>
 </body>
 </html>

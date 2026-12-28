@@ -13,9 +13,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228b";
-import { setupBank } from "./bank.js?v=20261228b";
-import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228b";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228c";
+import { setupBank } from "./bank.js?v=20261228c";
+import { normTags, tagsOf, tagChips, tagBar } from "./tags.js?v=20261228c";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -477,7 +477,7 @@ const saveLocalQ = () => LS.set('qs', Q.map(q => q.sample ? { ...q, img: '' } : 
 function saveQ(){
   const ok = saveLocalQ();
   if(bank) bank.changed();
-  if(!ok) alert(localStorage.getItem('quizBank') ? 'この端末の保存容量がいっぱいで、この端末には保存できませんでした。合言葉のクラウドには保存します。' : 'この端末の保存容量がいっぱいで、問題リストを保存できませんでした。使わない問題を削除するか、問題リストの上の「合言葉でクラウドに保存」を使ってください。');
+  if(!ok) alert(localStorage.getItem('quizBank') ? 'この端末の保存容量がいっぱいで、この端末には保存できませんでした。クラウドには保存します。' : 'この端末の保存容量がいっぱいで、問題リストを保存できませんでした。使わない問題を削除するか、問題リストの上でクラウドにつないでください。');
   return ok;
 }
 // 写真を9つのマスに切り分ける（出題中は、開いたマスの画像だけを部屋に書く）
@@ -1100,7 +1100,7 @@ function route(){
 }
 window.addEventListener('hashchange', () => location.reload());
 // =====================================================================
-// 合言葉でクラウドに保存（bank.js）。別の端末・時間がたっても問題リストが消えないように
+// クラウドに保存（bank.js）。準備画面のパスワードでつながる。別の端末・時間がたっても問題リストが消えないように
 // =====================================================================
 bank = setupBank({
   page: 'fc', box: $('bankBox'), db, fb: { ref, get, set, remove, onValue, tx: (r, fn) => runTransaction(r, fn, { applyLocally: false }) }, signedIn: !!UID, verify: checkPrepPw,
