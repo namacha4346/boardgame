@@ -332,7 +332,17 @@ function startJoin(){
   show('join'); $('jCode').textContent = '部屋 '+room;
   $('nameInput').value = me.name||'';
   LB.onChange = renderPQ;
-  onValue(ref(db,'rooms/'+room+'/state'), s => { S = norm(s.val()); stLoaded = true; watchBuzz(S ? S.round : null); renderPicks(); renderPlayer(); });
+  let autoTried = false;
+  onValue(ref(db,'rooms/'+room+'/state'), s => {
+    S = norm(s.val()); stLoaded = true; watchBuzz(S ? S.round : null);
+    // ページが開き直された（スマホが裏で閉じた等）ときは、前に参加した部屋なら名前とチームのまま自動で戻る
+    if(!autoTried && S){ autoTried = true;
+      if(me.room===room && me.name && (isSolo() || (me.team!=null && me.team < (S.nTeams||4)))){ writeMe(); show('player'); }
+    }
+    renderPicks(); renderPlayer();
+  });
+  // 通信が切れてつながり直したら、参加者の印を書き直す（切れると自動で消えるため）
+  onValue(ref(db,'.info/connected'), s => { if(s.val() && stLoaded && !$('player').classList.contains('hidden')) writeMe(); });
   // いまの問題の画像（Firebase のルールを貼る前は読めないので、そのときは「モニターを見てください」と出す）
   onValue(ref(db,'rooms/'+room+'/pqm'), s => { const v = s.val(); pImg = v && typeof v.url==='string' && /^data:image\/(jpeg|png|gif|webp);base64,/.test(v.url) ? { id: String(v.id||''), url: v.url } : null; pImgOk = true; renderPQ(); },
     () => { pImg = null; pImgOk = false; renderPQ(); });
@@ -362,10 +372,10 @@ function writeMe(){
   onDisconnect(r).remove();
 }
 $('joinBtn').onclick = () => {
-  me.name = $('nameInput').value.trim().slice(0,12); saveMe(me); audio();
+  me.name = $('nameInput').value.trim().slice(0,12); me.room = room; saveMe(me); audio();
   writeMe(); show('player'); renderPlayer(); renderPQ();
 };
-$('pChange').onclick = () => { remove(ref(db,'rooms/'+room+'/players/'+myId)).catch(()=>{}); show('join'); renderPicks(); };
+$('pChange').onclick = () => { remove(ref(db,'rooms/'+room+'/players/'+myId)).catch(()=>{}); me.room = ''; saveMe(me); show('join'); renderPicks(); };
 
 function renderPlayer(){
   const solo = isSolo();
