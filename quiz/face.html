@@ -25,6 +25,8 @@
   .btn{background:var(--line); padding:12px 14px; font-weight:600}
   .btn.primary{background:var(--ink); color:var(--bg)}
   .btn.blue{background:var(--ac); color:#fff}
+  .limrow{display:flex; align-items:center; justify-content:center; gap:10px; margin-top:10px; font-size:14px; color:var(--sub)}
+  .limrow b{min-width:88px; text-align:center; font-size:17px; color:var(--ink)}
   .btn.sm{padding:7px 10px; font-size:13px; border-radius:9px}
   .btn:disabled{opacity:.4; cursor:default}
   .row{display:flex; gap:8px; flex-wrap:wrap}
@@ -473,9 +475,13 @@
         <button class="btn" id="hRand">ランダムに開く</button>
       </div>
       <div class="row" style="margin-top:8px">
+        <button class="btn" id="hAll">残りを全部めくる</button>
+      </div>
+      <div class="row" style="margin-top:8px">
         <button class="btn" id="hClose">締め切る</button>
         <button class="btn" id="hReveal">答えを発表</button>
       </div>
+      <div class="limrow"><span>1枚の回答時間</span><button class="btn sm" id="hLimDn">−5秒</button><b id="hLim">30秒</b><button class="btn sm" id="hLimUp">＋5秒</button></div>
       <div class="row" style="margin-top:8px">
         <button class="btn" id="hNextQ">次の問題へ</button>
       </div>
@@ -598,6 +604,6 @@
 
 </div>
 
-<script type="module" src="face.app.js?v=20261228f"></script>
+<script type="module" src="face.app.js?v=20261228i"></script>
 </body>
 </html>

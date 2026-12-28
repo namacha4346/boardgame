@@ -487,6 +487,23 @@ function openPanel(i){ return guard(async () => {
 function closedIdx(){ const out=[]; for(let i=0;i<(H?H.n:0);i++) if(H.shown['p'+i]==null) out.push(i); return out; }
 $('hNext').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[0]); };
 $('hRand').onclick = () => { const c = closedIdx(); if(c.length) openPanel(c[Math.floor(Math.random()*c.length)]); };
+// 残りのパネルを全部めくって、最後の回答受付にする（点数は最後の1枚と同じ）
+function openAll(){ return guard(async () => {
+  if(!H || !H.qid || !curQ || H.phase === 'reveal' || H.phase === 'open') return;
+  const rest = closedIdx(); if(!rest.length) return;
+  if(!confirm(`残りの${rest.length}枚を全部めくって、最後の回答受付にしますか？\n正解した人は最後の1枚と同じ ${curPts(H.n)}点です。`)) return;
+  const panels = curPanels(), patch = {};
+  if(H.phase === 'judging') Object.assign(patch, confirmPatch());
+  rest.forEach(i => { patch['shown/p'+i] = panels[i]; });
+  patch.step = H.n; patch.phase = 'open'; patch.newIdx = -1; patch.pts = curPts(H.n);
+  patch.openAt = serverTimestamp(); patch.limit = limitOf(H);
+  await saveH(patch);
+}); }
+$('hAll').onclick = () => openAll();
+// 回答時間をその場で変える（受付中に変えると、いま開いているパネルの締め切りにもすぐ反映）
+function setLimit(v){ v = Math.max(0, Math.min(600, Math.round(v))); $('sLimit').value = v; saveH({ limit: v }); }
+$('hLimDn').onclick = () => { if(H) setLimit(limitOf(H) - 5); };
+$('hLimUp').onclick = () => { if(H) setLimit(limitOf(H) + 5); };
 $('hTiles').onclick = e => { const t = e.target.closest('.tile.closed'); if(t) openPanel(+t.dataset.i); };
 
 // 自動判定（まだ参加者には出さない下書き）
@@ -596,6 +613,8 @@ function renderHost(){
   const canOpen = !!H.qid && H.phase !== 'reveal' && H.phase !== 'open' && closedIdx().length > 0 && !!curQ;
   $('hTiles').innerHTML = H.n ? tilesHTML(H.n, H.shown, 'tile', { pick: canOpen, peek: panels }) : '';
   $('hNext').disabled = $('hRand').disabled = !canOpen;
+  $('hAll').disabled = !canOpen;
+  { const L = limitOf(H); $('hLim').textContent = L > 0 ? L + '秒' : 'タイマーなし'; $('hLimDn').disabled = L <= 0; if(document.activeElement !== $('sLimit')) $('sLimit').value = L; }
   $('hNext').textContent = H.phase === 'judging' ? '確定して次を開く' : '次を開く';
   $('hClose').disabled = !(H.phase === 'open' || H.phase === 'judging');
   $('hClose').textContent = H.phase === 'judging' ? '判定を確定' : '締め切る';
