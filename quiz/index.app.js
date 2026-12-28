@@ -830,8 +830,8 @@ function renderQList(){
     $('qAuto').checked = !!H.autoAns; $('qTts').checked = H.tts!==false;
   }
   const box=$('qList'); box.innerHTML='';
-  if(!Q.length){ box.innerHTML='<div class="muted">'+(prepMode ? '下のフォームから問題を追加してください' : '問題がありません。「準備した問題を入れる」で入れられます')+'</div>'; return; }
   tbar.render();
+  if(!Q.length){ box.innerHTML='<div class="muted">'+(prepMode ? '下のフォームから問題を追加してください' : '問題がありません。「準備した問題を入れる」で入れられます')+'</div>'; return; }
   let vis = 0;
   Q.forEach((q,i)=>{
     if(!tbar.match(q)) return;
