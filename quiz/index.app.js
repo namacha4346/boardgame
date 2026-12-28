@@ -401,6 +401,30 @@ function renderPlayer(){
     }
   }
   btn.disabled = !can; btn.textContent = label; $('pMsg').textContent = msg;
+  renderPOrd();
+}
+// 読み上げで出題するときは、スマホに「押した順」を出す（問題文は出さない）
+function renderPOrd(){
+  const box = $('pOrd'), list = $('pOrdList');
+  const on = !!(S && S.qmode==='voice' && S.phase!=='idle');
+  box.classList.toggle('hidden', !on);
+  if(!on){ list.innerHTML=''; return; }
+  const order = S.order || [], judged = S.judged || {}, tms = teamsShown();
+  list.innerHTML = '';
+  if(!order.length){ const li=document.createElement('li'); li.textContent = S.phase==='open' ? 'まだ誰も押していません' : '押した人はいません'; list.appendChild(li); return; }
+  order.forEach((o,i) => {
+    const li = document.createElement('li');
+    li.className = (o.pid===S.answerer ? 'ans ' : '') + (judged[o.pid]==='ng' ? 'ng ' : '') + (o.pid===myId ? 'me' : '');
+    const no=document.createElement('span'); no.className='no'; no.textContent=i+1;
+    const tm=document.createElement('span'); tm.className='tm'; tm.style.background=COLORS[o.team]||'#888';
+    const nm=document.createElement('span'); nm.className='nm';
+    const tn = (tms[o.team]||{}).name || '';
+    nm.textContent = isSolo() ? (o.name||tn) : (tn + (o.name ? '　'+o.name : ''));
+    const dt=document.createElement('span'); dt.className='dt'; dt.textContent = i>0 && typeof o.dt==='number' ? '+'+(o.dt/1000).toFixed(2)+'秒' : '';
+    if(o.pid===S.answerer) dt.textContent = '回答中';
+    else if(judged[o.pid]==='ng') dt.textContent = '×';
+    li.append(no,tm,nm,dt); list.appendChild(li);
+  });
 }
 $('bigBtn').addEventListener('pointerdown', e => {
   const tPress = Date.now();             // 押した瞬間を最初に記録
@@ -452,7 +476,7 @@ async function startHost(){
   };
   H.order = H.order||[]; H.locked = H.locked||[]; H.judged = H.judged||{}; H.solo = H.solo||{}; if(H.mode!=='solo') H.mode='team';
   if(H.qi==null) H.qi = -1; if(H.speed==null) H.speed = 8; if(H.autoAns==null) H.autoAns = true;
-  if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.tts==null) H.tts = true;
+  if(H.rv===undefined) H.rv = null; if(H.showAns==null) H.showAns = false; if(H.qmode!=='voice' && H.qmode!=='text') H.qmode = 'text';
   syncClock(); setInterval(syncClock, 60000); resyncOnWake(syncClock);
   onValue(ref(db,'rooms/'+room+'/qs'), s => { Q = arr(s.val()); qLoaded = true; renderQList(); renderCur(); if(H && !samePq(H.pq, pubQ())) save(); else if(H) syncPqm(); });
   onValue(ref(db,'rooms/'+room+'/monitors'), s => { monitorsOn = Object.keys(s.val()||{}).length; renderMonState(); });
@@ -468,14 +492,14 @@ async function startHost(){
 // 回答者のスマホに出す「いまの問題」（問題文と種類だけ。答えは入れない）。部屋の状態 state に入れるので誰でも読める
 function pubQ(){
   const q = H && H.qi>=0 ? Q[H.qi] : null;
-  if(!q) return null;
+  if(!q || H.qmode==='voice') return null;   // 読み上げのときは、スマホに問題文を出さない
   return { id: String(q.id||''), type: q.type==='image'||q.type==='audio' ? q.type : 'text', text: String(q.text||'').slice(0,400) };
 }
 // 画像の問題は、その画像だけを pqm（いまの問題の画像）に写す。問題リストと他の画像は合言葉がないと読めないまま
 let pqmFor;   // pqm に今入っている問題のid（'' ＝空）
 async function syncPqm(){
   const q = H && H.qi>=0 ? Q[H.qi] : null;
-  const want = q && q.type==='image' && q.hasMedia ? String(q.id) : '';
+  const want = q && q.type==='image' && q.hasMedia && H.qmode!=='voice' ? String(q.id) : '';
   if(want === pqmFor) return;
   pqmFor = want;
   const r = ref(db,'rooms/'+room+'/pqm');
@@ -786,7 +810,7 @@ document.querySelectorAll('#qType button').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('#qSpeed button').forEach(b => b.onclick = () => { H.speed = Number(b.dataset.s); renderQList(); save(); });
 $('qAuto').onchange = () => { H.autoAns = $('qAuto').checked; save(); };
-$('qTts').onchange = () => { H.tts = $('qTts').checked; save(); };
+document.querySelectorAll('#qMode button').forEach(b => b.onclick = () => { H.qmode = b.dataset.m === 'voice' ? 'voice' : 'text'; renderQList(); save(); });
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
 function saveQ(){
   if(prepMode){ if(!LS.set('prep', Q)) $('qErr').textContent='この端末の保存容量がいっぱいで保存できませんでした'; if(bank) bank.changed(); renderQList(); return; }
@@ -856,7 +880,11 @@ function renderQList(){
   $('qFromPrep').classList.toggle('hidden', !pn); $('qFromPrep').textContent = '準備した問題を入れる（'+pn+'問）';
   if(H){
     document.querySelectorAll('#qSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.s)===H.speed));
-    $('qAuto').checked = !!H.autoAns; $('qTts').checked = H.tts!==false;
+    $('qAuto').checked = !!H.autoAns;
+    document.querySelectorAll('#qMode button').forEach(b=>b.classList.toggle('on', b.dataset.m===(H.qmode||'text')));
+    $('qModeNote').textContent = H.qmode==='voice'
+      ? '問題文はモニターだけに出て、モニターが読み上げます（文字は声に合わせて出ます）。スマホには早押しボタンと押した順だけ出ます。モニターで「開始する」を押すと声が出ます。'
+      : 'スマホにも問題文が流れます。読み上げはしません。';
   }
   const box=$('qList'); box.innerHTML='';
   tbar.render();
@@ -983,20 +1011,45 @@ function speak(text, speed){
   u.rate = Math.max(.7, Math.min(1.7, (speed||8) / 7.5)); u.volume = 1;
   TTS.speak(u);
 }
+// 読み上げで出題（state.qmode==='voice'）するときは、モニターの文字を声の進みに合わせて出す。
+// 声が読んだところ（単語の区切りの合図 onboundary）まで文字を出し、押されて声が止まったら文字もそこで止める。
+// 区切りの合図が来ない声では、読む速さから見積もって出す（読み終わりで全部出す）。
+const isVoice = st => !!(st && st.qmode === 'voice');
+let monSp = { k: '', n: 0 };        // いまの問題で、声に合わせて出した文字数
+let ttsUtt = null, ttsT0 = 0, ttsN0 = 0, ttsBound = false, ttsRate = 1;
+const TTS_CPS = 5.5;                 // 区切りの合図が来ないときの見積もり（1秒に読む文字数、速さ1のとき）
+function spoken(q){ const k = q.id + ':' + (M && M.round); if(monSp.k !== k) monSp = { k, n: 0 }; return monSp; }
+const voiceShows = q => !!(q && isVoice(M) && TTS && ttsReady && ttsVoice && q.type !== 'audio');
 function ttsTick(q){
   if(!TTS) return;
   const rv = effRv(M);
-  const want = ttsReady && M.tts!==false && q && q.type!=='audio' && rv && !rv.full && rv.paused==null
+  const want = ttsReady && isVoice(M) && q && q.type!=='audio' && rv && !rv.full && rv.paused==null
     && serverNow() >= rv.start && !M.showAns && M.phase==='open';
   const key = want ? q.id+':'+M.round+':'+(rv.resumed||0) : null;
-  if(key===ttsKey) return;
+  if(key===ttsKey){
+    if(key && ttsUtt && !ttsBound && ttsT0){   // 区切りの合図が来ない声：時間から見積もる
+      const sp = spoken(q), L = [...(q.text||'')].length;
+      sp.n = Math.max(sp.n, Math.min(L - 1, ttsN0 + Math.floor((performance.now() - ttsT0) / 1000 * TTS_CPS * ttsRate)));
+    }
+    return;
+  }
+  if(ttsUtt){ ttsUtt._stop = true; ttsUtt = null; }
   TTS.cancel(); ttsKey = key;
   if(!key) return;
+  const sp = spoken(q), L = [...(q.text||'')].length;
   const src = q.yomi || q.text || '';
-  const chars = [...(q.text||'')], n = revealCount(rv, q.text, M.speed);
-  const sc = [...src], from = chars.length ? Math.floor(sc.length * n / chars.length) : 0;
+  const sc = [...src], from = L ? Math.floor(sc.length * sp.n / L) : 0;
   const rest = sc.slice(from).join('');
-  if(rest.trim()) speak(rest, M.speed);
+  if(!rest.trim()){ sp.n = L; return; }
+  const u = new SpeechSynthesisUtterance(rest);
+  u.lang = 'ja-JP'; if(ttsVoice) u.voice = ttsVoice;
+  u.rate = ttsRate = Math.max(.7, Math.min(1.7, (M.speed||8) / 7.5)); u.volume = 1;
+  const toText = i => Math.min(L, Math.ceil((from + i) * L / Math.max(1, sc.length)));
+  u.onstart = () => { if(!u._stop){ ttsT0 = performance.now(); ttsN0 = sp.n; } };
+  u.onboundary = e => { if(u._stop) return; ttsBound = true; sp.n = Math.max(sp.n, toText((e.charIndex||0) + Math.max(1, e.charLength||0))); };
+  u.onend = () => { if(u._stop) return; sp.n = L; if(ttsUtt === u) ttsUtt = null; };
+  ttsUtt = u; ttsT0 = 0; ttsN0 = sp.n; ttsBound = false;
+  TTS.speak(u);
 }
 async function startMonitor(){
   document.body.classList.add('mon'); show('monitor');
@@ -1114,12 +1167,14 @@ function monTick(){
   if(!q){ if(box.dataset.k!=='none'){ box.textContent=''; box.dataset.k='none'; } }
   else {
     const mrv = effRv(M);
-    const n = revealCount(mrv, q.text, M.speed);
-    const k = q.id+':'+n+':'+(mrv&&mrv.paused!=null);
+    const byVoice = voiceShows(q) && !(mrv && mrv.full);
+    const n = byVoice ? spoken(q).n : revealCount(mrv, q.text, M.speed);
+    const mPaused = byVoice ? !ttsUtt : !!(mrv && mrv.paused!=null);
+    const k = q.id+':'+n+':'+mPaused;
     if(box.dataset.k!==k){
       box.dataset.k=k; box.textContent=[...(q.text||'')].slice(0,n).join('');
       const L=[...(q.text||'')].length;
-      if(n<L && !(mrv && mrv.paused!=null)){ const c=document.createElement('span'); c.className='caret'; box.appendChild(c); }
+      if(n<L && !mPaused){ const c=document.createElement('span'); c.className='caret'; box.appendChild(c); }
     }
   }
   // 音の問題
