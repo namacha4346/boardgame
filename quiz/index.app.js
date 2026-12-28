@@ -15,9 +15,9 @@ import { initializeApp } from "./vendor/firebase-app.js";
 import { getAuth, signInAnonymously } from "./vendor/firebase-auth.js";
 import { getDatabase, ref, set, get, update, onValue, onDisconnect, remove, serverTimestamp, runTransaction }
   from "./vendor/firebase-database.js";
-import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228f";
-import { setupBank } from "./bank.js?v=20261228f";
-import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228f";
+import { unlockPrep, checkPrepPw } from "./preplock.js?v=20261228g";
+import { setupBank } from "./bank.js?v=20261228g";
+import { normTags, tagsOf, tagBar } from "./tags.js?v=20261228g";
 
 const COLORS = ['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)','var(--t5)','var(--t6)','var(--t7)','var(--t8)','var(--t9)'];
 const SOLO_MAX = 10;   // 個人戦の最大人数（色の数）
@@ -838,11 +838,12 @@ function renderQList(){
     vis++;
     const row=document.createElement('div'); row.className='qrow'+(H && i===H.qi?' cur':'');
     const n=document.createElement('span'); n.className='qn'; n.textContent=i+1;
-    const t=document.createElement('span'); t.className='qt'; t.textContent=(q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'')+(q.text||'（問題文なし）');
-    tagsOf(q).forEach(tg=>{ const c=document.createElement('span'); c.className='qtag'; c.textContent='#'+tg; t.appendChild(c); });
+    const t=document.createElement('div'); t.className='qt'; t.textContent=(q.type==='image'?'🖼 ':q.type==='audio'?'🎵 ':'')+(q.text||'（問題文なし）');
+    const tg=document.createElement('div'); tg.className='qtags';
+    tagsOf(q).forEach(x=>{ const c=document.createElement('span'); c.className='qtag'; c.textContent='#'+x; tg.appendChild(c); });
     const tb=document.createElement('button'); tb.textContent='#'; tb.title='タグを付ける';
     tb.onclick=()=>{ const v=prompt('タグ（ジャンルなど）を「,」かスペースで区切って入れてください', tagsOf(q).join(', ')); if(v==null) return; Q[i]={ ...Q[i], tags: normTags(v) }; saveQ(); if(H) save(); };
-    const a=document.createElement('span'); a.className='qa'; a.textContent=(q.answer||'') + (String(q.note||'').trim() ? '　📝' : ''); if(String(q.note||'').trim()) a.title='解説：'+q.note;
+    const a=document.createElement('div'); a.className='qa'; a.textContent=(q.answer||'（答えなし）') + (String(q.note||'').trim() ? '　📝' : ''); if(String(q.note||'').trim()) a.title='解説：'+q.note;
     const go=document.createElement('button'); go.textContent='出す'; go.onclick=()=>startQuestion(i);
     const up=document.createElement('button'); up.textContent='↑'; up.disabled=i===0;
     up.onclick=()=>{ [Q[i-1],Q[i]]=[Q[i],Q[i-1]]; if(H){ if(H.qi===i) H.qi=i-1; else if(H.qi===i-1) H.qi=i; } saveQ(); if(H) save(); };
@@ -852,7 +853,10 @@ function renderQList(){
       Q.splice(i,1);
       if(H){ if(H.qi===i){ H.qi=-1; H.rv=null; H.showAns=false; } else if(H.qi>i) H.qi--; }
       saveQ(); if(H) save(); };
-    if(prepMode) row.append(n,t,a,tb,up,del); else row.append(n,t,a,go,tb,up,del);
+    const body=document.createElement('div'); body.className='qbody'; body.append(a,t); if(tg.childNodes.length) body.appendChild(tg);
+    const btns=document.createElement('div'); btns.className='qbtns';
+    if(prepMode) btns.append(tb,up,del); else btns.append(go,tb,up,del);
+    row.append(n,body,btns);
     box.appendChild(row);
   });
   if(!vis) box.innerHTML='<div class="muted">当てはまる問題がありません</div>';
