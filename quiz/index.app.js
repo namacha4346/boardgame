@@ -909,6 +909,8 @@ function renderQList(){
   $('qRoomOpts').classList.toggle('hidden', prepMode);
   $('qAddBox').classList.toggle('hidden', !prepMode);   // 問題の追加は準備画面だけ（部屋の中では追加しない）
   const pn = prepMode ? 0 : prepList().length;
+  const rest = H ? Q.length - (H.qi + 1) : 0;   // まだ出していない（今の問題より後ろの）問題の数
+  $('qShuffle').classList.toggle('hidden', prepMode || rest < 2);
   $('qFromPrep').classList.toggle('hidden', !pn); $('qFromPrep').textContent = '準備した問題を入れる（'+pn+'問）';
   if(H){
     document.querySelectorAll('#qSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.s)===H.speed));
@@ -950,6 +952,18 @@ function renderQList(){
   });
   if(!vis) box.innerHTML='<div class="muted">当てはまる問題がありません</div>';
 }
+// これから出す問題（今の問題より後ろ）の順番をばらばらにする。出した問題と今の問題は動かさない。
+$('qShuffle').onclick = () => {
+  if(!H || prepMode) return;
+  const from = H.qi + 1;
+  if(Q.length - from < 2) return;
+  const rest = Q.slice(from);
+  for(let i = rest.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  Q = Q.slice(0, from).concat(rest);
+  saveQ(); renderQList(); renderHost();
+  const b = $('qShuffle'); b.textContent = (from ? '第'+(from+1)+'問から後ろの' : '全部の') + rest.length + '問を並べ替えました';
+  setTimeout(() => { b.textContent = '🔀 これから出す問題の順番をばらばらにする'; }, 2500);
+};
 // タグで絞り込む欄（tags.js）
 const tbar = tagBar($('qTagBar'), () => Q, q => (q.text || '') + ' ' + (q.answer || '') + ' ' + (q.note || ''), () => renderQList(), '問題の行の「#」でタグを付けると、ここでタグごとに絞り込めます');
 
